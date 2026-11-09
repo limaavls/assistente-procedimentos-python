@@ -208,3 +208,6 @@ documentos/drive_*.txt
 
 # Resultados locais das avaliacoes
 .avaliacoes/
+
+# Banco local da versão corporativa
+.dados_corporativos/

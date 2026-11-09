@@ -1,4 +1,5 @@
-streamlit
+streamlit>=1.42
+Authlib>=1.3.2
 google-genai
 python-dotenv
 httpx
@@ -7,3 +8,4 @@ python-docx>=1.2
 
 -r requirements-semantica.txt
 -r requirements-ocr.txt
+-r requirements-db.txt
