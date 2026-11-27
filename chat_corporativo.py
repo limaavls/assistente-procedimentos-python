@@ -1,14 +1,19 @@
+import logging
 import os
+
 from pathlib import Path
 
 import httpx
 import streamlit as st
+
 from dotenv import dotenv_values
 from google.genai import errors
 
 import autenticacao_corporativa as auth
 import auditoria
 import banco
+import monitoramento_ia as mi
+import persistencia_utilizacao_ia as pu
 
 from assistente_corporativo import (
     ErroAssistenteCorporativo,
@@ -18,22 +23,19 @@ from assistente_corporativo import (
 
 BASE = Path(__file__).resolve().parent
 
-PASTA_DADOS = (
-    BASE
-    / ".dados_corporativos"
-)
+LOGGER = logging.getLogger(__name__)
 
-BANCO_LOCAL = (
-    PASTA_DADOS
-    / "assistente.db"
-)
+PASTA_DADOS = BASE / ".dados_corporativos"
+
+BANCO_LOCAL = PASTA_DADOS / "assistente.db"
 
 
 MODO_PALAVRAS = "Por palavras"
+
 MODO_SEMANTICO = "Por significado (local)"
-MODO_HIBRIDO = (
-    "Híbrida (palavras + significado)"
-)
+
+MODO_HIBRIDO = "Híbrida (palavras + significado)"
+
 
 MODOS_INTERFACE = {
     MODO_PALAVRAS: "palavras",
@@ -43,6 +45,7 @@ MODOS_INTERFACE = {
 
 
 def database_url_local() -> str:
+
     PASTA_DADOS.mkdir(
         parents=True,
         exist_ok=True,
@@ -56,67 +59,52 @@ def database_url_local() -> str:
 
 @st.cache_resource
 def obter_engine():
-    database_url = (
-        banco.carregar_database_url(
-            obrigatoria=False
-        )
+
+    database_url = banco.carregar_database_url(
+        obrigatoria=False
     )
 
     if database_url is None:
-        database_url = (
-            database_url_local()
-        )
+        database_url = database_url_local()
 
-    engine = (
-        banco.criar_engine_banco(
-            database_url
-        )
+    engine = banco.criar_engine_banco(
+        database_url
     )
 
-    banco.criar_tabelas(
-        engine
-    )
+    banco.criar_tabelas(engine)
 
     return engine
 
 
 @st.cache_resource
 def obter_fabrica():
+
     return banco.criar_fabrica_sessoes(
         obter_engine()
     )
 
 
 def carregar_configuracao_ia():
+
     config = dotenv_values(
-        BASE
-        / ".env"
+        BASE / ".env"
     )
 
     chave = (
-        os.getenv(
-            "GEMINI_API_KEY"
-        )
-        or config.get(
-            "GEMINI_API_KEY"
-        )
+        os.getenv("GEMINI_API_KEY")
+        or config.get("GEMINI_API_KEY")
         or ""
     ).strip()
 
     modelo = (
-        os.getenv(
-            "GEMINI_MODEL"
-        )
-        or config.get(
-            "GEMINI_MODEL"
-        )
+        os.getenv("GEMINI_MODEL")
+        or config.get("GEMINI_MODEL")
         or ""
     ).strip()
 
     return (
         chave,
-        modelo
-        or None,
+        modelo or None,
     )
 
 
@@ -127,32 +115,26 @@ def claims_do_streamlit() -> dict:
 
     Nenhum token é persistido no banco.
     """
-    return dict(
-        st.user
-    )
+
+    return dict(st.user)
 
 
 def listar_vinculos_identidade(
     fabrica,
     claims,
-) -> tuple[
-    auth.VinculoCorporativo,
-    ...
-]:
-    identidade = (
-        auth.identidade_de_claims(
-            claims
-        )
+) -> tuple[auth.VinculoCorporativo, ...]:
+
+    identidade = auth.identidade_de_claims(
+        claims
     )
 
     with banco.abrir_sessao(
         fabrica
     ) as sessao:
-        return (
-            auth.listar_vinculos_por_email(
-                sessao,
-                email=identidade.email,
-            )
+
+        return auth.listar_vinculos_por_email(
+            sessao,
+            email=identidade.email,
         )
 
 
@@ -161,30 +143,24 @@ def selecionar_vinculo(
     *,
     empresa_id: str | None = None,
 ) -> auth.VinculoCorporativo:
-    vinculos = tuple(
-        vinculos
-    )
+
+    vinculos = tuple(vinculos)
 
     if not vinculos:
-        raise (
-            auth.ErroAutenticacaoCorporativa(
-                "Seu e-mail não possui acesso ativo "
-                "a nenhuma empresa cadastrada."
-            )
+
+        raise auth.ErroAutenticacaoCorporativa(
+            "Seu e-mail não possui acesso ativo "
+            "a nenhuma empresa cadastrada."
         )
 
-    if len(
-        vinculos
-    ) == 1:
-        return vinculos[
-            0
-        ]
+    if len(vinculos) == 1:
+
+        return vinculos[0]
 
     if empresa_id is None:
-        raise (
-            auth.ErroAutenticacaoCorporativa(
-                "Selecione a empresa que deseja acessar."
-            )
+
+        raise auth.ErroAutenticacaoCorporativa(
+            "Selecione a empresa que deseja acessar."
         )
 
     return auth.localizar_vinculo(
@@ -207,15 +183,15 @@ def registrar_auditoria_segura(
 ) -> bool:
     """
     Registra auditoria sem permitir que uma falha
-    secundária de log derrube a resposta do usuário.
-
-    Retorna True quando gravou e False quando
-    houve erro no registro.
+    secundária comprometa a resposta do usuário.
     """
+
     try:
+
         with banco.abrir_sessao(
             fabrica
         ) as sessao:
+
             auditoria.registrar_evento(
                 sessao,
                 empresa_id=empresa_id,
@@ -231,7 +207,166 @@ def registrar_auditoria_segura(
         return True
 
     except Exception:
+
+        LOGGER.warning(
+            "Não foi possível registrar "
+            "o evento de auditoria corporativa."
+        )
+
         return False
+
+
+def registrar_utilizacao_ia_segura(
+    fabrica,
+    *,
+    empresa_id: str,
+    usuario_id: str,
+    chamada: mi.RegistroChamadaIA,
+) -> bool:
+    """
+    Persiste uma chamada à IA em uma sessão
+    independente da consulta principal.
+
+    Uma falha de monitoramento não deve
+    comprometer a resposta do usuário.
+
+    Não registra mensagens brutas de erro
+    no log técnico.
+    """
+
+    try:
+
+        with banco.abrir_sessao(
+            fabrica
+        ) as sessao:
+
+            pu.registrar_utilizacao_ia(
+                sessao,
+                empresa_id=empresa_id,
+                usuario_id=usuario_id,
+                chamada=chamada,
+            )
+
+        return True
+
+    except Exception:
+
+        LOGGER.warning(
+            "Não foi possível persistir "
+            "um registro de utilização da IA."
+        )
+
+        return False
+
+
+def persistir_chamadas_monitoradas(
+    fabrica,
+    *,
+    empresa_id: str,
+    usuario_id: str,
+    chamadas: list[mi.RegistroChamadaIA],
+) -> int:
+    """
+    Persiste os registros capturados durante
+    uma consulta corporativa.
+
+    Cada chamada utiliza sua própria transação.
+
+    Retorna a quantidade de registros
+    gravados com sucesso.
+    """
+
+    quantidade_registrada = 0
+
+    for chamada in chamadas:
+
+        sucesso = registrar_utilizacao_ia_segura(
+            fabrica,
+            empresa_id=empresa_id,
+            usuario_id=usuario_id,
+            chamada=chamada,
+        )
+
+        if sucesso:
+
+            quantidade_registrada += 1
+
+    return quantidade_registrada
+
+
+def executar_consulta_monitorada(
+    fabrica,
+    *,
+    empresa_id: str,
+    usuario_id: str,
+    pergunta: str,
+    modo: str,
+    chave: str | None = None,
+    modelo: str | None = None,
+):
+    """
+    Executa uma consulta corporativa e captura
+    os registros de utilização da IA.
+
+    A sessão principal é encerrada antes de
+    persistir os registros de monitoramento.
+
+    O bloco finally preserva os registros
+    capturados mesmo quando a consulta apresenta
+    erro ou a resposta é rejeitada.
+
+    A identidade deve ser obtida de um vínculo
+    corporativo autenticado.
+    """
+
+    chamadas = []
+
+    try:
+
+        with banco.abrir_sessao(
+            fabrica
+        ) as sessao:
+
+            pu.validar_empresa(
+                sessao,
+                empresa_id,
+            )
+
+            pu.validar_usuario(
+                sessao,
+                empresa_id=empresa_id,
+                usuario_id=usuario_id,
+            )
+
+            return executar_consulta_corporativa(
+                sessao,
+                usuario_id=usuario_id,
+                pergunta=pergunta,
+                modo=modo,
+                chave=chave,
+                modelo=modelo,
+                ao_registrar_chamada=chamadas.append,
+            )
+
+    finally:
+
+        if chamadas:
+
+            quantidade = persistir_chamadas_monitoradas(
+                fabrica,
+                empresa_id=empresa_id,
+                usuario_id=usuario_id,
+                chamadas=chamadas,
+            )
+
+            if quantidade != len(chamadas):
+
+                LOGGER.warning(
+                    "Monitoramento incompleto: "
+                    "%s de %s registros persistidos.",
+                    quantidade,
+                    len(chamadas),
+                )
 
 
 def registrar_login_uma_vez(
@@ -241,10 +376,8 @@ def registrar_login_uma_vez(
     """
     Evita criar um novo registro de login
     a cada rerun do Streamlit.
-
-    O registro é feito uma vez por combinação
-    usuário + empresa nesta sessão do navegador.
     """
+
     chave = (
         "corp_login_auditado_"
         f"{vinculo.usuario_id}_"
@@ -257,41 +390,27 @@ def registrar_login_uma_vez(
     ):
         return
 
-    sucesso = (
-        registrar_auditoria_segura(
-            fabrica,
-            empresa_id=(
-                vinculo.empresa_id
-            ),
-            usuario_id=(
-                vinculo.usuario_id
-            ),
-            evento="login",
-        )
+    sucesso = registrar_auditoria_segura(
+        fabrica,
+        empresa_id=vinculo.empresa_id,
+        usuario_id=vinculo.usuario_id,
+        evento="login",
     )
 
     if sucesso:
-        st.session_state[
-            chave
-        ] = True
+
+        st.session_state[chave] = True
 
 
 def executar_logout(
     fabrica,
     vinculo: auth.VinculoCorporativo,
 ) -> None:
-    """
-    Registra logout antes de encerrar
-    a autenticação Streamlit.
-    """
+
     registrar_auditoria_segura(
         fabrica,
-        empresa_id=(
-            vinculo.empresa_id
-        ),
-        usuario_id=(
-            vinculo.usuario_id
-        ),
+        empresa_id=vinculo.empresa_id,
+        usuario_id=vinculo.usuario_id,
         evento="logout",
     )
 
@@ -301,6 +420,7 @@ def executar_logout(
 
 
 def avancar_autorizacao():
+
     st.session_state[
         "corp_autorizacao_nonce"
     ] = (
@@ -313,6 +433,7 @@ def avancar_autorizacao():
 
 
 def limpar_conversa():
+
     st.session_state[
         "corp_historico"
     ] = []
@@ -325,6 +446,7 @@ def limpar_conversa():
 
 
 def cancelar_pergunta():
+
     st.session_state[
         "corp_pendente"
     ] = None
@@ -335,61 +457,45 @@ def cancelar_pergunta():
 def historico_para_exibicao(
     resultado,
 ):
+
     fontes = [
         {
-            "identificador": (
-                fonte.identificador
-            ),
-            "codigo": (
-                fonte.codigo
-            ),
-            "titulo": (
-                fonte.titulo
-            ),
-            "versao": (
-                fonte.versao
-            ),
-            "tipo": (
-                fonte.tipo
-            ),
-            "area": (
-                fonte.area
-            ),
+            "identificador": fonte.identificador,
+            "codigo": fonte.codigo,
+            "titulo": fonte.titulo,
+            "versao": fonte.versao,
+            "tipo": fonte.tipo,
+            "area": fonte.area,
+
             "data_vigencia": (
                 fonte.data_vigencia.isoformat()
                 if fonte.data_vigencia
                 else None
             ),
-            "localizacao": (
-                fonte.localizacao
-            ),
-            "trecho": (
-                fonte.trecho
-            ),
-            "citacoes": list(
-                fonte.citacoes
-            ),
+
+            "localizacao": fonte.localizacao,
+            "trecho": fonte.trecho,
+            "citacoes": list(fonte.citacoes),
         }
+
         for fonte
         in resultado.apresentacao.fontes
     ]
 
     return {
         "status": (
-            resultado
-            .apresentacao
-            .status
+            resultado.apresentacao.status
         ),
+
         "mensagem_principal": (
-            resultado
-            .apresentacao
+            resultado.apresentacao
             .mensagem_principal
         ),
+
         "linhas_itens": list(
-            resultado
-            .apresentacao
-            .linhas_itens
+            resultado.apresentacao.linhas_itens
         ),
+
         "fontes": fontes,
     }
 
@@ -397,32 +503,25 @@ def historico_para_exibicao(
 def renderizar_resposta_salva(
     dados,
 ):
+
     mensagem = (
-        dados.get(
-            "mensagem_principal"
-        )
+        dados.get("mensagem_principal")
         or ""
     )
 
     if mensagem:
-        st.write(
-            mensagem
-        )
+
+        st.write(mensagem)
 
     for linha in (
-        dados.get(
-            "linhas_itens"
-        )
+        dados.get("linhas_itens")
         or []
     ):
-        st.markdown(
-            linha
-        )
+
+        st.markdown(linha)
 
     fontes = (
-        dados.get(
-            "fontes"
-        )
+        dados.get("fontes")
         or []
     )
 
@@ -434,54 +533,41 @@ def renderizar_resposta_salva(
     )
 
     for fonte in fontes:
+
         titulo = (
             f"{fonte['codigo']} — "
             f"{fonte['titulo']} "
             f"(v{fonte['versao']})"
         )
 
-        with st.expander(
-            titulo
-        ):
-            if fonte.get(
-                "tipo"
-            ):
+        with st.expander(titulo):
+
+            if fonte.get("tipo"):
+
                 st.write(
                     "Tipo:",
-                    fonte[
-                        "tipo"
-                    ],
+                    fonte["tipo"],
                 )
 
-            if fonte.get(
-                "area"
-            ):
+            if fonte.get("area"):
+
                 st.write(
                     "Área:",
-                    fonte[
-                        "area"
-                    ],
+                    fonte["area"],
                 )
 
-            vigencia = (
-                fonte.get(
-                    "data_vigencia"
-                )
+            vigencia = fonte.get(
+                "data_vigencia"
             )
 
             st.write(
                 "Vigência:",
-                (
-                    vigencia
-                    or "Não informada"
-                ),
+                vigencia or "Não informada",
             )
 
             st.write(
                 "Localização:",
-                fonte.get(
-                    "localizacao"
-                )
+                fonte.get("localizacao")
                 or "Não informada",
             )
 
@@ -490,14 +576,13 @@ def renderizar_resposta_salva(
             )
 
             st.write(
-                fonte.get(
-                    "trecho"
-                )
+                fonte.get("trecho")
                 or ""
             )
 
 
 def tela_login():
+
     st.title(
         "🏢 Assistente Corporativo"
     )
@@ -521,18 +606,16 @@ def tela_login():
 
 
 def main():
+
     st.set_page_config(
-        page_title=(
-            "Assistente Corporativo"
-        ),
+        page_title="Assistente Corporativo",
         page_icon="🏢",
         layout="centered",
-        initial_sidebar_state=(
-            "expanded"
-        ),
+        initial_sidebar_state="expanded",
     )
 
     if not st.user.is_logged_in:
+
         tela_login()
 
         st.stop()
@@ -540,29 +623,21 @@ def main():
     fabrica = obter_fabrica()
 
     try:
+
         claims = claims_do_streamlit()
 
-        identidade = (
-            auth.identidade_de_claims(
-                claims
-            )
+        identidade = auth.identidade_de_claims(
+            claims
         )
 
-        vinculos = (
-            listar_vinculos_identidade(
-                fabrica,
-                claims,
-            )
+        vinculos = listar_vinculos_identidade(
+            fabrica,
+            claims,
         )
 
-    except (
-        auth.ErroAutenticacaoCorporativa
-    ) as erro:
-        st.error(
-            str(
-                erro
-            )
-        )
+    except auth.ErroAutenticacaoCorporativa as erro:
+
+        st.error(str(erro))
 
         st.caption(
             "Entre em contato com o administrador "
@@ -577,6 +652,7 @@ def main():
         st.stop()
 
     if not vinculos:
+
         st.error(
             "Seu e-mail não possui acesso ativo "
             "a nenhuma empresa cadastrada."
@@ -616,81 +692,78 @@ def main():
     )
 
     st.sidebar.write(
-        f"**Conta:** "
-        f"{identidade.email}"
+        f"**Conta:** {identidade.email}"
     )
 
     if identidade.nome:
+
         st.sidebar.write(
-            f"**Nome:** "
-            f"{identidade.nome}"
+            f"**Nome:** {identidade.nome}"
         )
 
     conversa_ativa = bool(
-        estado[
-            "corp_historico"
-        ]
-        or estado[
-            "corp_pendente"
-        ]
+        estado["corp_historico"]
+        or estado["corp_pendente"]
     )
 
-    if len(
-        vinculos
-    ) == 1:
-        vinculo = (
-            vinculos[
-                0
-            ]
-        )
+    if len(vinculos) == 1:
+
+        vinculo = vinculos[0]
 
     else:
+
         empresas_por_nome = {
-            (
-                vinculo
-                .empresa_nome
-            ): vinculo
-            for vinculo
-            in vinculos
+            vinculo.empresa_nome: vinculo
+            for vinculo in vinculos
         }
 
-        empresa_nome = (
-            st.sidebar.selectbox(
-                "Empresa",
-                list(
-                    empresas_por_nome.keys()
-                ),
-                key=(
-                    "corp_empresa_autenticada"
-                ),
-                disabled=(
-                    conversa_ativa
-                ),
-            )
+        empresa_nome = st.sidebar.selectbox(
+            "Empresa",
+            list(
+                empresas_por_nome.keys()
+            ),
+            key="corp_empresa_autenticada",
+            disabled=conversa_ativa,
         )
 
-        vinculo = (
-            empresas_por_nome[
-                empresa_nome
-            ]
-        )
+        vinculo = empresas_por_nome[
+            empresa_nome
+        ]
+
+    contexto_atual = (
+        vinculo.empresa_id,
+        vinculo.usuario_id,
+    )
+
+    contexto_anterior = estado.get(
+        "corp_contexto_conversa"
+    )
+
+    if contexto_anterior != contexto_atual:
+
+        if (
+            contexto_anterior is not None
+            or conversa_ativa
+        ):
+
+            limpar_conversa()
+
+            conversa_ativa = False
+
+        estado[
+            "corp_contexto_conversa"
+        ] = contexto_atual
 
     registrar_login_uma_vez(
         fabrica,
         vinculo,
     )
 
-    modo_interface = (
-        st.sidebar.selectbox(
-            "Modo de busca",
-            list(
-                MODOS_INTERFACE.keys()
-            ),
-            key="corp_modo",
-            disabled=(
-                conversa_ativa
-            ),
-        )
+    modo_interface = st.sidebar.selectbox(
+        "Modo de busca",
+        list(MODOS_INTERFACE.keys()),
+        key="corp_modo",
+        disabled=conversa_ativa,
     )
 
     modo = MODOS_INTERFACE[
@@ -700,31 +773,27 @@ def main():
     st.sidebar.divider()
 
     st.sidebar.write(
-        f"**Empresa:** "
-        f"{vinculo.empresa_nome}"
+        f"**Empresa:** {vinculo.empresa_nome}"
     )
 
     st.sidebar.write(
-        f"**Perfil:** "
-        f"{vinculo.perfil}"
+        f"**Perfil:** {vinculo.perfil}"
     )
 
     if vinculo.areas:
+
         st.sidebar.write(
             "**Áreas:**"
         )
 
-        for area_nome in (
-            vinculo.areas
-        ):
+        for area_nome in vinculo.areas:
+
             st.sidebar.write(
                 f"- {area_nome}"
             )
 
-    elif (
-        vinculo.perfil
-        != "administrador"
-    ):
+    elif vinculo.perfil != "administrador":
+
         st.sidebar.caption(
             "Usuário sem área vinculada. "
             "Acesso restrito a documentos gerais."
@@ -736,6 +805,7 @@ def main():
         "Nova conversa",
         key="corp_nova_conversa",
     ):
+
         limpar_conversa()
 
         st.rerun()
@@ -745,6 +815,7 @@ def main():
         key="corp_logout",
         use_container_width=True,
     ):
+
         executar_logout(
             fabrica,
             vinculo,
@@ -762,14 +833,9 @@ def main():
     )
 
     st.info(
-        (
-            f"Empresa: "
-            f"**{vinculo.empresa_nome}**  \n"
-            f"Usuário: "
-            f"**{vinculo.nome}**  \n"
-            f"Perfil: "
-            f"**{vinculo.perfil}**"
-        )
+        f"Empresa: **{vinculo.empresa_nome}**  \n"
+        f"Usuário: **{vinculo.nome}**  \n"
+        f"Perfil: **{vinculo.perfil}**"
     )
 
     historico = estado[
@@ -777,22 +843,17 @@ def main():
     ]
 
     for turno in historico:
-        with st.chat_message(
-            "user"
-        ):
+
+        with st.chat_message("user"):
+
             st.write(
-                turno[
-                    "pergunta"
-                ]
+                turno["pergunta"]
             )
 
-        with st.chat_message(
-            "assistant"
-        ):
+        with st.chat_message("assistant"):
+
             renderizar_resposta_salva(
-                turno[
-                    "resposta"
-                ]
+                turno["resposta"]
             )
 
     pendente = estado[
@@ -800,9 +861,9 @@ def main():
     ]
 
     if pendente is None:
-        if len(
-            historico
-        ) >= 10:
+
+        if len(historico) >= 10:
+
             st.warning(
                 "Esta conversa atingiu o limite "
                 "de 10 perguntas. "
@@ -817,27 +878,25 @@ def main():
         )
 
         if pergunta:
-            pergunta = (
-                pergunta.strip()
-            )
+
+            pergunta = pergunta.strip()
 
             if pergunta:
+
                 avancar_autorizacao()
 
-                estado[
-                    "corp_pendente"
-                ] = {
-                    "pergunta": (
-                        pergunta
-                    ),
+                estado["corp_pendente"] = {
+
+                    "pergunta": pergunta,
+
                     "usuario_id": (
-                        vinculo
-                        .usuario_id
+                        vinculo.usuario_id
                     ),
+
                     "empresa_id": (
-                        vinculo
-                        .empresa_id
+                        vinculo.empresa_id
                     ),
+
                     "modo": modo,
                 }
 
@@ -846,15 +905,13 @@ def main():
         return
 
     if (
-        pendente[
-            "usuario_id"
-        ]
+        pendente["usuario_id"]
         != vinculo.usuario_id
-        or pendente[
-            "empresa_id"
-        ]
+
+        or pendente["empresa_id"]
         != vinculo.empresa_id
     ):
+
         cancelar_pergunta()
 
         st.warning(
@@ -869,9 +926,7 @@ def main():
     )
 
     st.write(
-        pendente[
-            "pergunta"
-        ]
+        pendente["pergunta"]
     )
 
     st.caption(
@@ -886,108 +941,75 @@ def main():
     )
 
     autorizado = st.checkbox(
-        (
-            "Autorizo o envio dos trechos "
-            "selecionados para a IA."
-        ),
-        key=(
-            chave_checkbox
-        ),
+        "Autorizo o envio dos trechos "
+        "selecionados para a IA.",
+        key=chave_checkbox,
     )
 
-    coluna_1, coluna_2 = (
-        st.columns(
-            2
-        )
-    )
+    coluna_1, coluna_2 = st.columns(2)
 
     with coluna_1:
+
         executar = st.button(
             "Consultar",
             type="primary",
-            disabled=(
-                not autorizado
-            ),
+            disabled=not autorizado,
             key="corp_executar",
         )
 
     with coluna_2:
+
         cancelar = st.button(
             "Cancelar",
             key="corp_cancelar",
         )
 
     if cancelar:
+
         cancelar_pergunta()
 
         st.rerun()
 
-    if not executar:
+    if not executar or not autorizado:
+
         return
 
-    chave, modelo = (
-        carregar_configuracao_ia()
-    )
+    chave, modelo = carregar_configuracao_ia()
 
     if not chave:
+
         st.error(
             "GEMINI_API_KEY não foi configurada."
         )
 
         registrar_auditoria_segura(
             fabrica,
-            empresa_id=(
-                vinculo.empresa_id
-            ),
-            usuario_id=(
-                vinculo.usuario_id
-            ),
+            empresa_id=vinculo.empresa_id,
+            usuario_id=vinculo.usuario_id,
             evento="erro_consulta",
-            pergunta=(
-                pendente[
-                    "pergunta"
-                ]
-            ),
-            modo_busca=(
-                pendente[
-                    "modo"
-                ]
-            ),
-            detalhes=(
-                "GEMINI_API_KEY ausente."
-            ),
+            pergunta=pendente["pergunta"],
+            modo_busca=pendente["modo"],
+            consultou_ia=False,
+            detalhes="GEMINI_API_KEY ausente.",
         )
 
         return
 
     try:
+
         with st.spinner(
             "Consultando documentos autorizados..."
         ):
-            with banco.abrir_sessao(
-                fabrica
-            ) as sessao:
-                resultado = (
-                    executar_consulta_corporativa(
-                        sessao,
-                        usuario_id=(
-                            vinculo
-                            .usuario_id
-                        ),
-                        pergunta=(
-                            pendente[
-                                "pergunta"
-                            ]
-                        ),
-                        modo=(
-                            pendente[
-                                "modo"
-                            ]
-                        ),
-                        chave=chave,
-                        modelo=modelo,
-                    )
-                )
+
+            resultado = executar_consulta_monitorada(
+                fabrica,
+                empresa_id=vinculo.empresa_id,
+                usuario_id=vinculo.usuario_id,
+                pergunta=pendente["pergunta"],
+                modo=pendente["modo"],
+                chave=chave,
+                modelo=modelo,
+            )
 
         resposta_historico = (
             historico_para_exibicao(
@@ -998,108 +1020,67 @@ def main():
         historico.append(
             {
                 "pergunta": (
-                    pendente[
-                        "pergunta"
-                    ]
+                    pendente["pergunta"]
                 ),
-                "resposta": (
-                    resposta_historico
-                ),
+
+                "resposta": resposta_historico,
             }
         )
 
-        with banco.abrir_sessao(
-            fabrica
-        ) as sessao:
-            auditoria.registrar_consulta(
-                sessao,
-                empresa_id=(
-                    vinculo.empresa_id
-                ),
-                usuario_id=(
-                    vinculo.usuario_id
-                ),
-                pergunta=(
-                    pendente[
-                        "pergunta"
-                    ]
-                ),
-                modo_busca=(
-                    pendente[
-                        "modo"
-                    ]
-                ),
-                status_resposta=(
-                    resultado
-                    .apresentacao
-                    .status
-                ),
-                consultou_ia=(
-                    resultado
-                    .consultou_ia
-                ),
-            )
+        status_resposta = (
+            resultado.apresentacao.status
+        )
 
-        estado[
-            "corp_pendente"
-        ] = None
+        evento_auditoria = (
+            "consulta_sem_evidencia"
+            if status_resposta == "sem_evidencia"
+            else "consulta"
+        )
+
+        registrar_auditoria_segura(
+            fabrica,
+            empresa_id=vinculo.empresa_id,
+            usuario_id=vinculo.usuario_id,
+            evento=evento_auditoria,
+            pergunta=pendente["pergunta"],
+            modo_busca=pendente["modo"],
+            status_resposta=status_resposta,
+            consultou_ia=resultado.consultou_ia,
+        )
+
+        estado["corp_pendente"] = None
 
         avancar_autorizacao()
 
         st.rerun()
 
     except errors.APIError as erro:
+
         registrar_auditoria_segura(
             fabrica,
-            empresa_id=(
-                vinculo.empresa_id
-            ),
-            usuario_id=(
-                vinculo.usuario_id
-            ),
+            empresa_id=vinculo.empresa_id,
+            usuario_id=vinculo.usuario_id,
             evento="erro_consulta",
-            pergunta=(
-                pendente[
-                    "pergunta"
-                ]
-            ),
-            modo_busca=(
-                pendente[
-                    "modo"
-                ]
-            ),
+            pergunta=pendente["pergunta"],
+            modo_busca=pendente["modo"],
             detalhes=(
                 f"Erro da API Gemini ({erro.code})."
             ),
         )
 
         st.error(
-            (
-                "Erro da API Gemini "
-                f"({erro.code})."
-            )
+            f"Erro da API Gemini ({erro.code})."
         )
 
     except httpx.HTTPError as erro:
+
         registrar_auditoria_segura(
             fabrica,
-            empresa_id=(
-                vinculo.empresa_id
-            ),
-            usuario_id=(
-                vinculo.usuario_id
-            ),
+            empresa_id=vinculo.empresa_id,
+            usuario_id=vinculo.usuario_id,
             evento="erro_consulta",
-            pergunta=(
-                pendente[
-                    "pergunta"
-                ]
-            ),
-            modo_busca=(
-                pendente[
-                    "modo"
-                ]
-            ),
+            pergunta=pendente["pergunta"],
+            modo_busca=pendente["modo"],
             detalhes=(
                 f"Falha de conexão: "
                 f"{type(erro).__name__}."
@@ -1113,72 +1094,67 @@ def main():
     except (
         ErroAssistenteCorporativo,
         auth.ErroAutenticacaoCorporativa,
-        ValueError,
+        pu.ErroPersistenciaUtilizacaoIA,
     ) as erro:
+
         registrar_auditoria_segura(
             fabrica,
-            empresa_id=(
-                vinculo.empresa_id
-            ),
-            usuario_id=(
-                vinculo.usuario_id
-            ),
+            empresa_id=vinculo.empresa_id,
+            usuario_id=vinculo.usuario_id,
             evento="erro_consulta",
-            pergunta=(
-                pendente[
-                    "pergunta"
-                ]
-            ),
-            modo_busca=(
-                pendente[
-                    "modo"
-                ]
-            ),
+            pergunta=pendente["pergunta"],
+            modo_busca=pendente["modo"],
             detalhes=(
-                str(
-                    erro
-                )
+                type(erro).__name__
+            ),
+        )
+
+        st.error(str(erro))
+
+    except ValueError as erro:
+
+        registrar_auditoria_segura(
+            fabrica,
+            empresa_id=vinculo.empresa_id,
+            usuario_id=vinculo.usuario_id,
+            evento="erro_consulta",
+            pergunta=pendente["pergunta"],
+            modo_busca=pendente["modo"],
+            detalhes=(
+                type(erro).__name__
             ),
         )
 
         st.error(
-            str(
-                erro
-            )
+            "Não foi possível validar "
+            "a resposta da consulta."
         )
 
     except Exception as erro:
+
         registrar_auditoria_segura(
             fabrica,
-            empresa_id=(
-                vinculo.empresa_id
-            ),
-            usuario_id=(
-                vinculo.usuario_id
-            ),
+            empresa_id=vinculo.empresa_id,
+            usuario_id=vinculo.usuario_id,
             evento="erro_consulta",
-            pergunta=(
-                pendente[
-                    "pergunta"
-                ]
-            ),
-            modo_busca=(
-                pendente[
-                    "modo"
-                ]
-            ),
+            pergunta=pendente["pergunta"],
+            modo_busca=pendente["modo"],
             detalhes=(
-                f"{type(erro).__name__}: {erro}"
+                type(erro).__name__
             ),
         )
 
+        LOGGER.warning(
+            "Erro inesperado no fluxo corporativo: %s.",
+            type(erro).__name__,
+        )
+
         st.error(
-            (
-                "Erro inesperado no fluxo corporativo: "
-                f"{type(erro).__name__}: {erro}"
-            )
+            "Ocorreu um erro inesperado "
+            "durante a consulta corporativa."
         )
 
 
 if __name__ == "__main__":
+
     main()

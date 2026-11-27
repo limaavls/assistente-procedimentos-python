@@ -1,10 +1,12 @@
 import os
 import unittest
+
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import streamlit as st
+
 from streamlit.testing.v1 import AppTest
 
 import banco
@@ -16,15 +18,41 @@ from modelos import Empresa
 BASE = Path(__file__).resolve().parent
 
 
+ABAS_ESPERADAS = (
+    "Empresas",
+    "Áreas",
+    "Usuários",
+    "Documentos",
+    "Versões",
+    "Auditoria",
+    "Métricas e Indicadores",
+)
+
+
+SECOES_METRICAS_ESPERADAS = (
+    "Visão geral",
+    "Usuários",
+    "Tokens e modelos",
+    "Custos financeiros",
+    "Desempenho",
+    "Exportação",
+)
+
+
 class TestPainelAdminCorporativo(
     unittest.TestCase
 ):
 
     def setUp(self):
+
         self.pasta_temporaria = (
             TemporaryDirectory(
                 ignore_cleanup_errors=True
             )
+        )
+
+        self.addCleanup(
+            self.pasta_temporaria.cleanup
         )
 
         self.caminho_banco = (
@@ -45,6 +73,14 @@ class TestPainelAdminCorporativo(
             )
         )
 
+        self.addCleanup(
+            self.engine.dispose
+        )
+
+        self.addCleanup(
+            st.cache_resource.clear
+        )
+
         banco.criar_tabelas(
             self.engine
         )
@@ -55,14 +91,98 @@ class TestPainelAdminCorporativo(
             )
         )
 
-    def tearDown(self):
         st.cache_resource.clear()
 
-        self.engine.dispose()
+    def criar_empresa_teste(
+        self,
+        nome="Empresa Teste",
+        slug="empresa-teste",
+    ):
 
-        self.pasta_temporaria.cleanup()
+        with banco.abrir_sessao(
+            self.fabrica
+        ) as sessao:
+
+            empresa = Empresa(
+                nome=nome,
+                slug=slug,
+            )
+
+            sessao.add(empresa)
+
+            sessao.flush()
+
+            return empresa.id
+
+    def executar_dashboard(self):
+
+        """
+        Executa o painel utilizando exclusivamente
+        o banco SQLite temporário do teste.
+
+        Reutiliza o engine criado no setUp,
+        evitando conexões adicionais não controladas.
+        """
+
+        with patch.dict(
+
+            os.environ,
+
+            {
+                "DATABASE_URL": (
+                    self.database_url
+                )
+            },
+
+        ), patch.object(
+
+            banco,
+
+            "criar_engine_banco",
+
+            return_value=self.engine,
+
+        ):
+
+            tela = AppTest.from_file(
+
+                str(
+                    Path(pac.__file__)
+                ),
+
+                default_timeout=30,
+            )
+
+            tela.run()
+
+        return tela
+
+    def verificar_ausencia_excecoes(
+        self,
+        tela,
+    ):
+
+        erros = [
+
+            str(item.value)
+
+            for item in tela.exception
+        ]
+
+        self.assertEqual(
+
+            erros,
+
+            [],
+
+            (
+                "Erros ao abrir o painel: "
+                f"{erros}"
+            ),
+        )
 
     def test_database_url_local(self):
+
         url = pac.database_url_local()
 
         self.assertTrue(
@@ -77,45 +197,39 @@ class TestPainelAdminCorporativo(
         )
 
     def test_listar_empresas(self):
-        with banco.abrir_sessao(
-            self.fabrica
-        ) as sessao:
-            sessao.add(
-                Empresa(
-                    nome="Empresa B",
-                    slug="empresa-b",
-                )
-            )
 
-            sessao.add(
-                Empresa(
-                    nome="Empresa A",
-                    slug="empresa-a",
-                )
-            )
+        self.criar_empresa_teste(
+            nome="Empresa B",
+            slug="empresa-b",
+        )
+
+        self.criar_empresa_teste(
+            nome="Empresa A",
+            slug="empresa-a",
+        )
 
         with banco.abrir_sessao(
             self.fabrica
         ) as sessao:
+
             empresas = (
                 pac.listar_empresas(
                     sessao
                 )
             )
 
+            nomes = [
+                empresa.nome
+                for empresa in empresas
+            ]
+
         self.assertEqual(
-            len(
-                empresas
-            ),
+            len(empresas),
             2,
         )
 
         self.assertEqual(
-            [
-                empresa.nome
-                for empresa
-                in empresas
-            ],
+            nomes,
             [
                 "Empresa A",
                 "Empresa B",
@@ -123,94 +237,211 @@ class TestPainelAdminCorporativo(
         )
 
     def test_dashboard_abre(self):
-        st.cache_resource.clear()
 
-        with patch.dict(
-            os.environ,
-            {
-                "DATABASE_URL": (
-                    self.database_url
-                )
-            },
-        ):
-            tela = AppTest.from_file(
-                str(
-                    Path(
-                        pac.__file__
-                    )
-                ),
-                default_timeout=30,
-            )
+        tela = self.executar_dashboard()
 
-            tela.run()
-
-        erros = [
-            str(
-                item.value
-            )
-            for item
-            in tela.exception
-        ]
-
-        self.assertEqual(
-            erros,
-            [],
-            (
-                "Erros ao abrir o painel: "
-                f"{erros}"
-            ),
+        self.verificar_ausencia_excecoes(
+            tela
         )
 
         self.assertEqual(
-            tela.title[
-                0
-            ].value,
+
+            tela.title[0].value,
+
             "🏢 Administração Corporativa",
         )
 
     def test_dashboard_mostra_abas(self):
-        st.cache_resource.clear()
 
-        with patch.dict(
-            os.environ,
-            {
-                "DATABASE_URL": (
-                    self.database_url
-                )
-            },
-        ):
-            tela = AppTest.from_file(
-                str(
-                    Path(
-                        pac.__file__
-                    )
-                ),
-                default_timeout=30,
-            )
+        tela = self.executar_dashboard()
 
-            tela.run()
-
-        self.assertEqual(
-            len(
-                tela.tabs
-            ),
-            6,
+        self.verificar_ausencia_excecoes(
+            tela
         )
 
         self.assertEqual(
+
+            len(tela.tabs),
+
+            len(ABAS_ESPERADAS),
+        )
+
+        self.assertEqual(
+
             [
                 aba.label
-                for aba
-                in tela.tabs
+                for aba in tela.tabs
             ],
-            [
-                "Empresas",
-                "Áreas",
-                "Usuários",
-                "Documentos",
-                "Versões",
-                "Auditoria",
-            ],
+
+            list(ABAS_ESPERADAS),
+        )
+
+    def test_dashboard_possui_aba_metricas(self):
+
+        tela = self.executar_dashboard()
+
+        self.verificar_ausencia_excecoes(
+            tela
+        )
+
+        abas = [
+
+            aba.label
+
+            for aba in tela.tabs
+        ]
+
+        self.assertIn(
+            "Métricas e Indicadores",
+            abas,
+        )
+
+        self.assertEqual(
+            abas.count(
+                "Métricas e Indicadores"
+            ),
+            1,
+        )
+
+    def test_dashboard_metricas_sem_empresa(self):
+
+        tela = self.executar_dashboard()
+
+        self.verificar_ausencia_excecoes(
+            tela
+        )
+
+        aba_metricas = next(
+
+            aba
+
+            for aba in tela.tabs
+
+            if aba.label
+            == "Métricas e Indicadores"
+        )
+
+        mensagens = [
+
+            str(item.value)
+
+            for item in aba_metricas.info
+        ]
+
+        self.assertTrue(
+
+            any(
+
+                "Selecione uma empresa"
+                in mensagem
+
+                for mensagem in mensagens
+            ),
+
+            msg=(
+                "A aba de métricas deveria "
+                "informar que nenhuma empresa "
+                "foi selecionada."
+            ),
+        )
+
+    def test_dashboard_metricas_com_empresa(self):
+
+        empresa_id = (
+            self.criar_empresa_teste()
+        )
+
+        tela = self.executar_dashboard()
+
+        self.verificar_ausencia_excecoes(
+            tela
+        )
+
+        aba_metricas = next(
+
+            aba
+
+            for aba in tela.tabs
+
+            if aba.label
+            == "Métricas e Indicadores"
+        )
+
+        seletores = [
+
+            item
+
+            for item in aba_metricas.radio
+
+            if item.key
+            == f"metricas_secao_{empresa_id}"
+        ]
+
+        self.assertEqual(
+
+            len(seletores),
+
+            1,
+
+            msg=(
+                "O painel deve possuir "
+                "um seletor de indicadores "
+                "para a empresa selecionada."
+            ),
+        )
+
+        seletor = seletores[0]
+
+        self.assertEqual(
+
+            list(seletor.options),
+
+            list(
+                SECOES_METRICAS_ESPERADAS
+            ),
+        )
+
+        self.assertEqual(
+
+            seletor.value,
+
+            "Visão geral",
+        )
+
+        filtros_periodo = [
+
+            item
+
+            for item in aba_metricas.selectbox
+
+            if item.key
+            == f"metricas_periodo_{empresa_id}"
+        ]
+
+        self.assertEqual(
+
+            len(filtros_periodo),
+
+            1,
+        )
+
+        erros = [
+
+            str(item.value)
+
+            for item in aba_metricas.error
+        ]
+
+        self.assertEqual(
+
+            erros,
+
+            [],
+
+            msg=(
+                "Erros nos indicadores "
+                f"da empresa: {erros}"
+            ),
         )
 
 

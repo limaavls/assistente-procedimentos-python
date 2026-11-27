@@ -2,19 +2,23 @@ from datetime import date, datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Index,
+    Integer,
     String,
     Table,
     Text,
     UniqueConstraint,
     text,
 )
+
 from sqlalchemy.orm import (
     Mapped,
     mapped_column,
@@ -25,20 +29,17 @@ from banco import BaseModelo
 
 
 def agora_utc() -> datetime:
-    return datetime.now(
-        timezone.utc
-    )
+    return datetime.now(timezone.utc)
 
 
 def novo_uuid() -> str:
-    return str(
-        uuid4()
-    )
+    return str(uuid4())
 
 
 usuario_areas = Table(
     "usuario_areas",
     BaseModelo.metadata,
+
     Column(
         "usuario_id",
         String(36),
@@ -48,6 +49,7 @@ usuario_areas = Table(
         ),
         primary_key=True,
     ),
+
     Column(
         "area_id",
         String(36),
@@ -61,9 +63,7 @@ usuario_areas = Table(
 
 
 class Empresa(BaseModelo):
-    """
-    Cliente/tenant do sistema.
-    """
+    """Cliente/tenant do sistema."""
 
     __tablename__ = "empresas"
 
@@ -92,53 +92,46 @@ class Empresa(BaseModelo):
     )
 
     criado_em_utc: Mapped[datetime] = mapped_column(
-        DateTime(
-            timezone=True
-        ),
+        DateTime(timezone=True),
         nullable=False,
         default=agora_utc,
     )
 
     atualizado_em_utc: Mapped[datetime] = mapped_column(
-        DateTime(
-            timezone=True
-        ),
+        DateTime(timezone=True),
         nullable=False,
         default=agora_utc,
         onupdate=agora_utc,
     )
 
-    areas: Mapped[
-        list["Area"]
+    areas: Mapped[list["Area"]] = relationship(
+        back_populates="empresa",
+        cascade="all, delete-orphan",
+    )
+
+    documentos: Mapped[list["Documento"]] = relationship(
+        back_populates="empresa",
+        cascade="all, delete-orphan",
+    )
+
+    usuarios: Mapped[list["Usuario"]] = relationship(
+        back_populates="empresa",
+        cascade="all, delete-orphan",
+    )
+
+    auditorias: Mapped[list["RegistroAuditoria"]] = relationship(
+        back_populates="empresa",
+        cascade="all, delete-orphan",
+    )
+
+    registros_utilizacao_ia: Mapped[
+        list["RegistroUtilizacaoIA"]
     ] = relationship(
         back_populates="empresa",
         cascade="all, delete-orphan",
     )
 
-    documentos: Mapped[
-        list["Documento"]
-    ] = relationship(
-        back_populates="empresa",
-        cascade="all, delete-orphan",
-    )
-
-    usuarios: Mapped[
-        list["Usuario"]
-    ] = relationship(
-        back_populates="empresa",
-        cascade="all, delete-orphan",
-    )
-
-    auditorias: Mapped[
-        list["RegistroAuditoria"]
-    ] = relationship(
-        back_populates="empresa",
-        cascade="all, delete-orphan",
-    )
-
-    def __repr__(
-        self,
-    ) -> str:
+    def __repr__(self) -> str:
         return (
             "Empresa("
             f"id={self.id!r}, "
@@ -149,9 +142,7 @@ class Empresa(BaseModelo):
 
 
 class Area(BaseModelo):
-    """
-    Área/departamento de uma empresa.
-    """
+    """Área/departamento de uma empresa."""
 
     __tablename__ = "areas"
 
@@ -184,9 +175,7 @@ class Area(BaseModelo):
         nullable=False,
     )
 
-    descricao: Mapped[
-        str | None
-    ] = mapped_column(
+    descricao: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
     )
@@ -198,35 +187,25 @@ class Area(BaseModelo):
     )
 
     criado_em_utc: Mapped[datetime] = mapped_column(
-        DateTime(
-            timezone=True
-        ),
+        DateTime(timezone=True),
         nullable=False,
         default=agora_utc,
     )
 
-    empresa: Mapped[
-        "Empresa"
-    ] = relationship(
+    empresa: Mapped["Empresa"] = relationship(
         back_populates="areas",
     )
 
-    documentos: Mapped[
-        list["Documento"]
-    ] = relationship(
+    documentos: Mapped[list["Documento"]] = relationship(
         back_populates="area",
     )
 
-    usuarios: Mapped[
-        list["Usuario"]
-    ] = relationship(
+    usuarios: Mapped[list["Usuario"]] = relationship(
         secondary=usuario_areas,
         back_populates="areas",
     )
 
-    def __repr__(
-        self,
-    ) -> str:
+    def __repr__(self) -> str:
         return (
             "Area("
             f"id={self.id!r}, "
@@ -254,6 +233,7 @@ class Usuario(BaseModelo):
             "email",
             name="uq_usuario_empresa_email",
         ),
+
         CheckConstraint(
             (
                 "perfil IN "
@@ -304,44 +284,38 @@ class Usuario(BaseModelo):
     )
 
     criado_em_utc: Mapped[datetime] = mapped_column(
-        DateTime(
-            timezone=True
-        ),
+        DateTime(timezone=True),
         nullable=False,
         default=agora_utc,
     )
 
     atualizado_em_utc: Mapped[datetime] = mapped_column(
-        DateTime(
-            timezone=True
-        ),
+        DateTime(timezone=True),
         nullable=False,
         default=agora_utc,
         onupdate=agora_utc,
     )
 
-    empresa: Mapped[
-        "Empresa"
-    ] = relationship(
+    empresa: Mapped["Empresa"] = relationship(
         back_populates="usuarios",
     )
 
-    areas: Mapped[
-        list["Area"]
-    ] = relationship(
+    areas: Mapped[list["Area"]] = relationship(
         secondary=usuario_areas,
         back_populates="usuarios",
     )
 
-    auditorias: Mapped[
-        list["RegistroAuditoria"]
+    auditorias: Mapped[list["RegistroAuditoria"]] = relationship(
+        back_populates="usuario",
+    )
+
+    registros_utilizacao_ia: Mapped[
+        list["RegistroUtilizacaoIA"]
     ] = relationship(
         back_populates="usuario",
     )
 
-    def __repr__(
-        self,
-    ) -> str:
+    def __repr__(self) -> str:
         return (
             "Usuario("
             f"id={self.id!r}, "
@@ -353,9 +327,7 @@ class Usuario(BaseModelo):
 
 
 class Documento(BaseModelo):
-    """
-    Documento lógico controlado.
-    """
+    """Documento lógico controlado."""
 
     __tablename__ = "documentos_corporativos"
 
@@ -383,9 +355,7 @@ class Documento(BaseModelo):
         index=True,
     )
 
-    area_id: Mapped[
-        str | None
-    ] = mapped_column(
+    area_id: Mapped[str | None] = mapped_column(
         String(36),
         ForeignKey(
             "areas.id",
@@ -405,16 +375,12 @@ class Documento(BaseModelo):
         nullable=False,
     )
 
-    descricao: Mapped[
-        str | None
-    ] = mapped_column(
+    descricao: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
     )
 
-    tipo: Mapped[
-        str | None
-    ] = mapped_column(
+    tipo: Mapped[str | None] = mapped_column(
         String(80),
         nullable=True,
     )
@@ -426,45 +392,33 @@ class Documento(BaseModelo):
     )
 
     criado_em_utc: Mapped[datetime] = mapped_column(
-        DateTime(
-            timezone=True
-        ),
+        DateTime(timezone=True),
         nullable=False,
         default=agora_utc,
     )
 
     atualizado_em_utc: Mapped[datetime] = mapped_column(
-        DateTime(
-            timezone=True
-        ),
+        DateTime(timezone=True),
         nullable=False,
         default=agora_utc,
         onupdate=agora_utc,
     )
 
-    empresa: Mapped[
-        "Empresa"
-    ] = relationship(
+    empresa: Mapped["Empresa"] = relationship(
         back_populates="documentos",
     )
 
-    area: Mapped[
-        "Area | None"
-    ] = relationship(
+    area: Mapped["Area | None"] = relationship(
         back_populates="documentos",
     )
 
-    versoes: Mapped[
-        list["VersaoDocumento"]
-    ] = relationship(
+    versoes: Mapped[list["VersaoDocumento"]] = relationship(
         back_populates="documento",
         cascade="all, delete-orphan",
         order_by="VersaoDocumento.numero",
     )
 
-    def __repr__(
-        self,
-    ) -> str:
+    def __repr__(self) -> str:
         return (
             "Documento("
             f"id={self.id!r}, "
@@ -492,6 +446,7 @@ class VersaoDocumento(BaseModelo):
             "numero",
             name="uq_versoes_documento_numero",
         ),
+
         CheckConstraint(
             (
                 "status IN "
@@ -499,6 +454,7 @@ class VersaoDocumento(BaseModelo):
             ),
             name="ck_versao_documento_status",
         ),
+
         Index(
             "uq_versao_vigente_por_documento",
             "documento_id",
@@ -539,81 +495,59 @@ class VersaoDocumento(BaseModelo):
         index=True,
     )
 
-    nome_arquivo: Mapped[
-        str | None
-    ] = mapped_column(
+    nome_arquivo: Mapped[str | None] = mapped_column(
         String(255),
         nullable=True,
     )
 
-    texto_extraido: Mapped[
-        str | None
-    ] = mapped_column(
+    texto_extraido: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
     )
 
-    data_vigencia: Mapped[
-        date | None
-    ] = mapped_column(
+    data_vigencia: Mapped[date | None] = mapped_column(
         Date,
         nullable=True,
     )
 
-    data_revisao_prevista: Mapped[
-        date | None
-    ] = mapped_column(
+    data_revisao_prevista: Mapped[date | None] = mapped_column(
         Date,
         nullable=True,
     )
 
-    responsavel: Mapped[
-        str | None
-    ] = mapped_column(
+    responsavel: Mapped[str | None] = mapped_column(
         String(160),
         nullable=True,
     )
 
-    aprovador: Mapped[
-        str | None
-    ] = mapped_column(
+    aprovador: Mapped[str | None] = mapped_column(
         String(160),
         nullable=True,
     )
 
-    observacoes: Mapped[
-        str | None
-    ] = mapped_column(
+    observacoes: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
     )
 
     criado_em_utc: Mapped[datetime] = mapped_column(
-        DateTime(
-            timezone=True
-        ),
+        DateTime(timezone=True),
         nullable=False,
         default=agora_utc,
     )
 
     atualizado_em_utc: Mapped[datetime] = mapped_column(
-        DateTime(
-            timezone=True
-        ),
+        DateTime(timezone=True),
         nullable=False,
         default=agora_utc,
         onupdate=agora_utc,
     )
 
-    documento: Mapped[
-        "Documento"
-    ] = relationship(
+    documento: Mapped["Documento"] = relationship(
         back_populates="versoes",
     )
 
-    def __repr__(
-        self,
-    ) -> str:
+    def __repr__(self) -> str:
         return (
             "VersaoDocumento("
             f"id={self.id!r}, "
@@ -668,9 +602,7 @@ class RegistroAuditoria(BaseModelo):
         index=True,
     )
 
-    usuario_id: Mapped[
-        str | None
-    ] = mapped_column(
+    usuario_id: Mapped[str | None] = mapped_column(
         String(36),
         ForeignKey(
             "usuarios.id",
@@ -686,70 +618,288 @@ class RegistroAuditoria(BaseModelo):
         index=True,
     )
 
-    pergunta: Mapped[
-        str | None
-    ] = mapped_column(
+    pergunta: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
     )
 
-    modo_busca: Mapped[
-        str | None
-    ] = mapped_column(
+    modo_busca: Mapped[str | None] = mapped_column(
         String(30),
         nullable=True,
     )
 
-    status_resposta: Mapped[
-        str | None
-    ] = mapped_column(
+    status_resposta: Mapped[str | None] = mapped_column(
         String(30),
         nullable=True,
     )
 
-    consultou_ia: Mapped[
-        bool | None
-    ] = mapped_column(
+    consultou_ia: Mapped[bool | None] = mapped_column(
         Boolean,
         nullable=True,
     )
 
-    detalhes: Mapped[
-        str | None
-    ] = mapped_column(
+    detalhes: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
     )
 
     criado_em_utc: Mapped[datetime] = mapped_column(
-        DateTime(
-            timezone=True
-        ),
+        DateTime(timezone=True),
         nullable=False,
         default=agora_utc,
         index=True,
     )
 
-    empresa: Mapped[
-        "Empresa"
-    ] = relationship(
+    empresa: Mapped["Empresa"] = relationship(
         back_populates="auditorias",
     )
 
-    usuario: Mapped[
-        "Usuario | None"
-    ] = relationship(
+    usuario: Mapped["Usuario | None"] = relationship(
         back_populates="auditorias",
     )
 
-    def __repr__(
-        self,
-    ) -> str:
+    def __repr__(self) -> str:
         return (
             "RegistroAuditoria("
             f"id={self.id!r}, "
             f"empresa_id={self.empresa_id!r}, "
             f"usuario_id={self.usuario_id!r}, "
             f"evento={self.evento!r}"
+            ")"
+        )
+
+
+class RegistroUtilizacaoIA(BaseModelo):
+    """
+    Registro operacional de uma chamada ao provedor de IA.
+
+    Permite monitorar:
+    - empresa responsável;
+    - usuário responsável;
+    - provedor e modelo;
+    - sucesso ou falha;
+    - consumo de tokens;
+    - duração da chamada;
+    - tipo e código do erro.
+
+    Não armazena perguntas, documentos, respostas,
+    credenciais ou mensagens brutas de erro.
+
+    Valores nulos de tokens representam consumo
+    desconhecido, não necessariamente consumo zero.
+
+    O sucesso da chamada ao SDK não significa que
+    a resposta foi aprovada pela validação documental.
+    """
+
+    __tablename__ = "registros_utilizacao_ia"
+
+    __table_args__ = (
+
+        CheckConstraint(
+            "tokens_entrada IS NULL OR tokens_entrada >= 0",
+            name="ck_utilizacao_ia_tokens_entrada",
+        ),
+
+        CheckConstraint(
+            "tokens_saida IS NULL OR tokens_saida >= 0",
+            name="ck_utilizacao_ia_tokens_saida",
+        ),
+
+        CheckConstraint(
+            "tokens_total IS NULL OR tokens_total >= 0",
+            name="ck_utilizacao_ia_tokens_total",
+        ),
+
+        CheckConstraint(
+            "tokens_pensamento IS NULL OR tokens_pensamento >= 0",
+            name="ck_utilizacao_ia_tokens_pensamento",
+        ),
+
+        CheckConstraint(
+            "tokens_cache IS NULL OR tokens_cache >= 0",
+            name="ck_utilizacao_ia_tokens_cache",
+        ),
+
+        CheckConstraint(
+            "duracao_ms >= 0",
+            name="ck_utilizacao_ia_duracao",
+        ),
+
+        CheckConstraint(
+            (
+                "codigo_erro IS NULL OR "
+                "(codigo_erro >= 100 AND codigo_erro <= 599)"
+            ),
+            name="ck_utilizacao_ia_codigo_erro",
+        ),
+
+        CheckConstraint(
+            (
+                "(sucesso = true AND "
+                "tipo_erro IS NULL AND codigo_erro IS NULL) "
+                "OR "
+                "(sucesso = false AND tipo_erro IS NOT NULL)"
+            ),
+            name="ck_utilizacao_ia_resultado",
+        ),
+
+        CheckConstraint(
+            "length(trim(provedor)) > 0",
+            name="ck_utilizacao_ia_provedor",
+        ),
+
+        CheckConstraint(
+            "length(trim(modelo)) > 0",
+            name="ck_utilizacao_ia_modelo",
+        ),
+
+        Index(
+            "ix_utilizacao_ia_empresa_periodo",
+            "empresa_id",
+            "criado_em_utc",
+        ),
+
+        Index(
+            "ix_utilizacao_ia_usuario_periodo",
+            "empresa_id",
+            "usuario_id",
+            "criado_em_utc",
+        ),
+
+        Index(
+            "ix_utilizacao_ia_modelo_periodo",
+            "empresa_id",
+            "provedor",
+            "modelo",
+            "criado_em_utc",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=novo_uuid,
+    )
+
+    empresa_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey(
+            "empresas.id",
+            ondelete="CASCADE",
+        ),
+        nullable=False,
+    )
+
+    usuario_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey(
+            "usuarios.id",
+            ondelete="SET NULL",
+        ),
+        nullable=True,
+        index=True,
+    )
+
+    provedor: Mapped[str] = mapped_column(
+        String(40),
+        nullable=False,
+        default="gemini",
+    )
+
+    modelo: Mapped[str] = mapped_column(
+        String(160),
+        nullable=False,
+    )
+
+    sucesso: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+    )
+
+    tokens_entrada: Mapped[int | None] = mapped_column(
+        BigInteger,
+        nullable=True,
+    )
+
+    tokens_saida: Mapped[int | None] = mapped_column(
+        BigInteger,
+        nullable=True,
+    )
+
+    tokens_total: Mapped[int | None] = mapped_column(
+        BigInteger,
+        nullable=True,
+    )
+
+    tokens_pensamento: Mapped[int | None] = mapped_column(
+        BigInteger,
+        nullable=True,
+    )
+
+    tokens_cache: Mapped[int | None] = mapped_column(
+        BigInteger,
+        nullable=True,
+    )
+
+    duracao_ms: Mapped[float] = mapped_column(
+        Float,
+        nullable=False,
+    )
+
+    tipo_erro: Mapped[str | None] = mapped_column(
+        String(120),
+        nullable=True,
+    )
+
+    codigo_erro: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+
+    criado_em_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=agora_utc,
+        index=True,
+    )
+
+    empresa: Mapped["Empresa"] = relationship(
+        back_populates="registros_utilizacao_ia",
+    )
+
+    usuario: Mapped["Usuario | None"] = relationship(
+        back_populates="registros_utilizacao_ia",
+    )
+
+    @property
+    def possui_metadados(self) -> bool:
+        return any(
+            valor is not None
+            for valor in (
+                self.tokens_entrada,
+                self.tokens_saida,
+                self.tokens_total,
+                self.tokens_pensamento,
+                self.tokens_cache,
+            )
+        )
+
+    @property
+    def duracao_segundos(self) -> float:
+        return round(
+            self.duracao_ms / 1000,
+            3,
+        )
+
+    def __repr__(self) -> str:
+        return (
+            "RegistroUtilizacaoIA("
+            f"id={self.id!r}, "
+            f"empresa_id={self.empresa_id!r}, "
+            f"usuario_id={self.usuario_id!r}, "
+            f"provedor={self.provedor!r}, "
+            f"modelo={self.modelo!r}, "
+            f"sucesso={self.sucesso!r}"
             ")"
         )

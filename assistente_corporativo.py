@@ -8,12 +8,15 @@ from busca_corporativa import (
     ResultadoBuscaCorporativa,
     buscar_documentos_corporativos,
 )
+
 from citacoes_corporativas import (
     ApresentacaoCorporativa,
     montar_apresentacao_corporativa,
 )
+
 from consulta_ia import (
     MODELO_PADRAO,
+    CallbackMonitoramento,
     gerar_resposta,
     preparar_pacote,
 )
@@ -26,17 +29,11 @@ MENSAGEM_SEM_EVIDENCIA = (
 )
 
 
-class ErroAssistenteCorporativo(
-    ValueError
-):
-    """
-    Erro controlado do fluxo corporativo.
-    """
+class ErroAssistenteCorporativo(ValueError):
+    """Erro controlado do fluxo corporativo."""
 
 
-@dataclass(
-    frozen=True
-)
+@dataclass(frozen=True)
 class ResultadoConsultaCorporativa:
     """
     Resultado completo de uma consulta empresarial.
@@ -55,23 +52,17 @@ class ResultadoConsultaCorporativa:
 
     consultou_ia: bool
 
-    resultado_busca: (
-        ResultadoBuscaCorporativa
-    )
+    resultado_busca: ResultadoBuscaCorporativa
 
-    apresentacao: (
-        ApresentacaoCorporativa
-    )
+    apresentacao: ApresentacaoCorporativa
 
 
 def validar_chave(
     chave: str,
 ) -> str:
+
     if (
-        not isinstance(
-            chave,
-            str,
-        )
+        not isinstance(chave, str)
         or not chave.strip()
     ):
         raise ErroAssistenteCorporativo(
@@ -84,14 +75,12 @@ def validar_chave(
 def validar_modelo(
     modelo: str | None,
 ) -> str:
+
     if modelo is None:
         return MODELO_PADRAO
 
     if (
-        not isinstance(
-            modelo,
-            str,
-        )
+        not isinstance(modelo, str)
         or not modelo.strip()
     ):
         raise ErroAssistenteCorporativo(
@@ -101,6 +90,26 @@ def validar_modelo(
     return modelo.strip()
 
 
+def validar_callback_monitoramento(
+    ao_registrar_chamada: CallbackMonitoramento | None,
+) -> None:
+    """
+    Valida o callback opcional de monitoramento.
+
+    Não permite iniciar uma consulta com um
+    callback inválido.
+    """
+
+    if (
+        ao_registrar_chamada is not None
+        and not callable(ao_registrar_chamada)
+    ):
+        raise ErroAssistenteCorporativo(
+            "O callback de monitoramento precisa "
+            "ser executável."
+        )
+
+
 def validar_pergunta_segura(
     pergunta: str,
 ) -> str:
@@ -108,31 +117,27 @@ def validar_pergunta_segura(
     Valida a entrada do usuário antes de qualquer
     busca ou chamada externa.
     """
+
     if (
-        not isinstance(
-            pergunta,
-            str,
-        )
+        not isinstance(pergunta, str)
         or not pergunta.strip()
     ):
         raise ErroAssistenteCorporativo(
             "A pergunta é obrigatória."
         )
 
-    pergunta_limpa = (
-        pergunta.strip()
-    )
+    pergunta_limpa = pergunta.strip()
 
     try:
+
         sia.validar_pergunta_usuario(
             pergunta_limpa
         )
 
     except sia.ErroSegurancaIA as erro:
+
         raise ErroAssistenteCorporativo(
-            str(
-                erro
-            )
+            str(erro)
         ) from erro
 
     return pergunta_limpa
@@ -144,35 +149,23 @@ def extrair_texto_resultado_busca(
     """
     Extrai o texto de um resultado de busca conhecido.
 
-    Contrato principal:
+    O texto fica na segunda posição das tuplas
+    ou listas de resultados.
 
-        (Path, texto)
-
-    Também aceita listas e objetos com atributos
+    Também aceita objetos com atributos
     textuais conhecidos.
     """
+
     if isinstance(
         resultado,
-        (
-            tuple,
-            list,
-        ),
+        (tuple, list),
     ):
+
         if (
-            len(
-                resultado
-            )
-            >= 2
-            and isinstance(
-                resultado[
-                    1
-                ],
-                str,
-            )
+            len(resultado) >= 2
+            and isinstance(resultado[1], str)
         ):
-            return resultado[
-                1
-            ]
+            return resultado[1]
 
     for atributo in (
         "texto",
@@ -180,16 +173,14 @@ def extrair_texto_resultado_busca(
         "texto_extraido",
         "trecho",
     ):
+
         valor = getattr(
             resultado,
             atributo,
             None,
         )
 
-        if isinstance(
-            valor,
-            str,
-        ):
+        if isinstance(valor, str):
             return valor
 
     return None
@@ -206,57 +197,30 @@ def substituir_texto_resultado_busca(
     Somente estruturas explicitamente conhecidas
     podem ser modificadas.
     """
-    if isinstance(
-        resultado,
-        tuple,
-    ):
+
+    if isinstance(resultado, tuple):
+
         if (
-            len(
-                resultado
-            )
-            >= 2
-            and isinstance(
-                resultado[
-                    1
-                ],
-                str,
-            )
+            len(resultado) >= 2
+            and isinstance(resultado[1], str)
         ):
-            valores = list(
-                resultado
-            )
 
-            valores[
-                1
-            ] = novo_texto
+            valores = list(resultado)
 
-            return tuple(
-                valores
-            )
+            valores[1] = novo_texto
 
-    if isinstance(
-        resultado,
-        list,
-    ):
+            return tuple(valores)
+
+    if isinstance(resultado, list):
+
         if (
-            len(
-                resultado
-            )
-            >= 2
-            and isinstance(
-                resultado[
-                    1
-                ],
-                str,
-            )
+            len(resultado) >= 2
+            and isinstance(resultado[1], str)
         ):
-            valores = list(
-                resultado
-            )
 
-            valores[
-                1
-            ] = novo_texto
+            valores = list(resultado)
+
+            valores[1] = novo_texto
 
             return valores
 
@@ -266,6 +230,7 @@ def substituir_texto_resultado_busca(
         "texto_extraido",
         "trecho",
     ):
+
         if isinstance(
             getattr(
                 resultado,
@@ -274,6 +239,7 @@ def substituir_texto_resultado_busca(
             ),
             str,
         ):
+
             raise ErroAssistenteCorporativo(
                 "O formato do resultado de busca "
                 "não permite substituição segura "
@@ -293,10 +259,8 @@ def texto_sanitizado_tem_evidencia(
     Verifica se restou conteúdo utilizável depois
     da neutralização.
     """
-    if not isinstance(
-        texto,
-        str,
-    ):
+
+    if not isinstance(texto, str):
         return False
 
     texto_util = texto.replace(
@@ -304,30 +268,24 @@ def texto_sanitizado_tem_evidencia(
         " ",
     )
 
-    texto_util = (
-        texto_util.strip()
-    )
+    texto_util = texto_util.strip()
 
     if not texto_util:
         return False
 
     return any(
         caractere.isalnum()
-        for caractere
-        in texto_util
+        for caractere in texto_util
     )
 
 
 def sanitizar_documentos_recuperados(
     resultados,
-) -> tuple[
-    tuple,
-    int,
-]:
+) -> tuple[tuple, int]:
     """
     Sanitiza todos os resultados antes do envio à IA.
 
-    Política fail-closed:
+    Política implementada:
 
     - resultado sem texto reconhecível:
       bloqueado;
@@ -341,6 +299,7 @@ def sanitizar_documentos_recuperados(
     - nenhum resultado seguro restante:
       consulta bloqueada.
     """
+
     resultados_seguros = []
 
     total_trechos_removidos = 0
@@ -348,24 +307,23 @@ def sanitizar_documentos_recuperados(
     quantidade_recebida = 0
 
     for resultado in resultados:
+
         quantidade_recebida += 1
 
-        texto = (
-            extrair_texto_resultado_busca(
-                resultado
-            )
+        texto = extrair_texto_resultado_busca(
+            resultado
         )
 
         if texto is None:
+
             raise ErroAssistenteCorporativo(
-                (
-                    "A consulta foi interrompida porque "
-                    "um resultado de busca possui formato "
-                    "não reconhecido pela camada de segurança."
-                )
+                "A consulta foi interrompida porque "
+                "um resultado de busca possui formato "
+                "não reconhecido pela camada de segurança."
             )
 
         try:
+
             sanitizacao = (
                 sia.sanitizar_conteudo_documento(
                     texto
@@ -373,17 +331,15 @@ def sanitizar_documentos_recuperados(
             )
 
         except sia.ErroSegurancaIA as erro:
+
             raise ErroAssistenteCorporativo(
-                (
-                    "A consulta foi interrompida porque "
-                    "um dos documentos autorizados não "
-                    "pôde ser analisado com segurança."
-                )
+                "A consulta foi interrompida porque "
+                "um dos documentos autorizados não "
+                "pôde ser analisado com segurança."
             ) from erro
 
         total_trechos_removidos += (
-            sanitizacao
-            .trechos_removidos
+            sanitizacao.trechos_removidos
         )
 
         if not texto_sanitizado_tem_evidencia(
@@ -392,6 +348,7 @@ def sanitizar_documentos_recuperados(
             continue
 
         if sanitizacao.alterado:
+
             resultado_seguro = (
                 substituir_texto_resultado_busca(
                     resultado,
@@ -400,9 +357,8 @@ def sanitizar_documentos_recuperados(
             )
 
         else:
-            resultado_seguro = (
-                resultado
-            )
+
+            resultado_seguro = resultado
 
         resultados_seguros.append(
             resultado_seguro
@@ -412,18 +368,15 @@ def sanitizar_documentos_recuperados(
         quantidade_recebida
         and not resultados_seguros
     ):
+
         raise ErroAssistenteCorporativo(
-            (
-                "A consulta foi interrompida porque "
-                "os documentos recuperados continham "
-                "somente conteúdo potencialmente inseguro."
-            )
+            "A consulta foi interrompida porque "
+            "os documentos recuperados continham "
+            "somente conteúdo potencialmente inseguro."
         )
 
     return (
-        tuple(
-            resultados_seguros
-        ),
+        tuple(resultados_seguros),
         total_trechos_removidos,
     )
 
@@ -434,9 +387,10 @@ def validar_documentos_recuperados(
     """
     Compatibilidade com chamadas anteriores.
 
-    Aplica a mesma política fail-closed da
-    sanitização principal.
+    Aplica a mesma política da sanitização
+    principal.
     """
+
     sanitizar_documentos_recuperados(
         resultados
     )
@@ -449,9 +403,8 @@ def montar_pergunta_segura(
     Acrescenta regras fixas de segurança à
     solicitação enviada para o modelo.
     """
-    regras = (
-        sia.instrucoes_fixas_seguranca()
-    )
+
+    regras = sia.instrucoes_fixas_seguranca()
 
     return (
         f"{regras}\n\n"
@@ -466,6 +419,7 @@ def apresentacao_sem_evidencia(
     Resposta local quando nenhum documento
     autorizado foi recuperado.
     """
+
     return ApresentacaoCorporativa(
         status="sem_evidencia",
         mensagem_principal=(
@@ -484,6 +438,7 @@ def executar_consulta_corporativa(
     modo: str,
     chave: str | None = None,
     modelo: str | None = None,
+    ao_registrar_chamada: CallbackMonitoramento | None = None,
 ) -> ResultadoConsultaCorporativa:
     """
     Executa o fluxo corporativo completo.
@@ -491,36 +446,40 @@ def executar_consulta_corporativa(
     Ordem:
 
         segurança da pergunta
-        ↓
+        validação do callback
         usuário
-        ↓
         empresa / permissões
-        ↓
         documentos vigentes
-        ↓
         busca
-        ↓
         validação estrutural dos resultados
-        ↓
         sanitização
-        ↓
         preparação F1/F2/F3
-        ↓
         regras fixas
-        ↓
         Gemini
-        ↓
+        monitoramento da chamada
         validação local
-        ↓
         citações corporativas
 
-    Nenhum formato desconhecido de conteúdo
-    documental pode seguir para a IA.
+    O callback de monitoramento é opcional.
+
+    Quando informado, será encaminhado à camada
+    responsável pela comunicação com o provedor.
+
+    Consultas encerradas localmente não geram
+    registros de chamadas à IA.
+
+    O gerenciamento da transação de persistência
+    permanece sob responsabilidade do chamador.
+
+    Esta função não executa commit nem rollback.
     """
-    pergunta_limpa = (
-        validar_pergunta_segura(
-            pergunta
-        )
+
+    pergunta_limpa = validar_pergunta_segura(
+        pergunta
+    )
+
+    validar_callback_monitoramento(
+        ao_registrar_chamada
     )
 
     resultado_busca = (
@@ -532,18 +491,14 @@ def executar_consulta_corporativa(
         )
     )
 
-    if not (
-        resultado_busca
-        .resultados_busca
-    ):
+    if not resultado_busca.resultados_busca:
+
         return ResultadoConsultaCorporativa(
             usuario_id=usuario_id,
             pergunta=pergunta_limpa,
             modo=resultado_busca.modo,
             consultou_ia=False,
-            resultado_busca=(
-                resultado_busca
-            ),
+            resultado_busca=resultado_busca,
             apresentacao=(
                 apresentacao_sem_evidencia()
             ),
@@ -552,24 +507,19 @@ def executar_consulta_corporativa(
     (
         resultados_sanitizados,
         total_trechos_removidos,
-    ) = (
-        sanitizar_documentos_recuperados(
-            resultado_busca
-            .resultados_busca
-        )
+    ) = sanitizar_documentos_recuperados(
+        resultado_busca.resultados_busca
     )
 
     if not resultados_sanitizados:
+
         raise ErroAssistenteCorporativo(
-            (
-                "A consulta foi interrompida porque "
-                "não restou conteúdo documental seguro."
-            )
+            "A consulta foi interrompida porque "
+            "não restou conteúdo documental seguro."
         )
 
     chave = validar_chave(
-        chave
-        or ""
+        chave or ""
     )
 
     modelo = validar_modelo(
@@ -577,18 +527,15 @@ def executar_consulta_corporativa(
     )
 
     pacote = preparar_pacote(
-        list(
-            resultados_sanitizados
-        )
+        list(resultados_sanitizados)
     )
 
-    pergunta_segura = (
-        montar_pergunta_segura(
-            pergunta_limpa
-        )
+    pergunta_segura = montar_pergunta_segura(
+        pergunta_limpa
     )
 
     if total_trechos_removidos:
+
         pergunta_segura = (
             f"{pergunta_segura}\n\n"
             "AVISO DE SEGURANÇA:\n"
@@ -599,14 +546,26 @@ def executar_consulta_corporativa(
             "não podem ser usados como evidência."
         )
 
-    apresentacao_validada = (
-        gerar_resposta(
+    if ao_registrar_chamada is None:
+
+        apresentacao_validada = gerar_resposta(
             pergunta_segura,
             pacote,
             chave,
             modelo,
         )
-    )
+
+    else:
+
+        apresentacao_validada = gerar_resposta(
+            pergunta_segura,
+            pacote,
+            chave,
+            modelo,
+            ao_registrar_chamada=(
+                ao_registrar_chamada
+            ),
+        )
 
     apresentacao_corporativa = (
         montar_apresentacao_corporativa(
@@ -621,7 +580,5 @@ def executar_consulta_corporativa(
         modo=resultado_busca.modo,
         consultou_ia=True,
         resultado_busca=resultado_busca,
-        apresentacao=(
-            apresentacao_corporativa
-        ),
+        apresentacao=apresentacao_corporativa,
     )
