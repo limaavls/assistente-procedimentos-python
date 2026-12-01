@@ -19,6 +19,7 @@ NOMES_EVENTOS = {
     "logout": "Logout",
     "consulta": "Consulta",
     "consulta_sem_evidencia": "Consulta sem evidência",
+    "configuracao_alterada": "Configuração alterada",
     "erro_consulta": "Erro de consulta",
 }
 

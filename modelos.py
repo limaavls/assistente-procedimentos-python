@@ -131,6 +131,12 @@ class Empresa(BaseModelo):
         cascade="all, delete-orphan",
     )
 
+    configuracao: Mapped["ConfiguracaoEmpresa | None"] = relationship(
+        back_populates="empresa",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+
     def __repr__(self) -> str:
         return (
             "Empresa("
@@ -580,7 +586,8 @@ class RegistroAuditoria(BaseModelo):
             (
                 "evento IN "
                 "('login', 'logout', 'consulta', "
-                "'consulta_sem_evidencia', 'erro_consulta')"
+                "'consulta_sem_evidencia', 'erro_consulta', "
+                "'configuracao_alterada')"
             ),
             name="ck_auditoria_evento",
         ),
@@ -901,5 +908,83 @@ class RegistroUtilizacaoIA(BaseModelo):
             f"provedor={self.provedor!r}, "
             f"modelo={self.modelo!r}, "
             f"sucesso={self.sucesso!r}"
+            ")"
+        )
+
+class ConfiguracaoEmpresa(BaseModelo):
+    """
+    Identidade visual de uma empresa (uma linha por empresa).
+
+    A validação completa fica em configuracoes_corporativas;
+    aqui ficam só as garantias portáveis entre SQLite e PostgreSQL.
+    """
+
+    __tablename__ = "configuracoes_empresas"
+
+    __table_args__ = (
+        CheckConstraint(
+            "length(cor_primaria) = 7",
+            name="ck_configuracao_cor_primaria",
+        ),
+        CheckConstraint(
+            "length(cor_secundaria) = 7",
+            name="ck_configuracao_cor_secundaria",
+        ),
+        CheckConstraint(
+            "length(cor_destaque) = 7",
+            name="ck_configuracao_cor_destaque",
+        ),
+    )
+
+    empresa_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey(
+            "empresas.id",
+            ondelete="CASCADE",
+        ),
+        primary_key=True,
+    )
+
+    nome_comercial: Mapped[str] = mapped_column(String(160), nullable=False)
+    nome_assistente: Mapped[str] = mapped_column(String(80), nullable=False)
+    cor_primaria: Mapped[str] = mapped_column(String(7), nullable=False)
+    cor_secundaria: Mapped[str] = mapped_column(String(7), nullable=False)
+    cor_destaque: Mapped[str] = mapped_column(String(7), nullable=False)
+    mensagem_boas_vindas: Mapped[str] = mapped_column(String(500), nullable=False)
+    descricao: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+
+    fontes_expandidas: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+    )
+
+    historico_expandido: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+    )
+
+    criado_em_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=agora_utc,
+    )
+
+    atualizado_em_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=agora_utc,
+        onupdate=agora_utc,
+    )
+
+    empresa: Mapped["Empresa"] = relationship(
+        back_populates="configuracao",
+    )
+
+    def __repr__(self) -> str:
+        return (
+            "ConfiguracaoEmpresa("
+            f"empresa_id={self.empresa_id!r}"
             ")"
         )
