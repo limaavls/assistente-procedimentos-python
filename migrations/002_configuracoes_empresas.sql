@@ -10,7 +10,8 @@
 -- A tabela empresas e a tabela registros_auditoria devem existir.
 --
 -- Esta migracao:
--- 1. cria configuracoes_empresas (uma linha por empresa);
+-- 1. cria configuracoes_empresas e logotipos_empresas
+--    (uma linha por empresa em cada);
 -- 2. aceita o evento 'configuracao_alterada' na auditoria;
 -- 3. habilita RLS e revoga privilegios dos papeis do Supabase.
 --
@@ -65,6 +66,39 @@ CREATE TABLE IF NOT EXISTS public.configuracoes_empresas (
 );
 
 
+-- Logotipo ja reprocessado como PNG pela aplicacao
+-- (logotipos_corporativos.py). Tabela separada para nao
+-- carregar a imagem junto com a configuracao.
+
+CREATE TABLE IF NOT EXISTS public.logotipos_empresas (
+
+    empresa_id VARCHAR(36) PRIMARY KEY
+        REFERENCES public.empresas (id) ON DELETE CASCADE,
+
+    conteudo_png BYTEA NOT NULL,
+
+    largura INTEGER NOT NULL,
+
+    altura INTEGER NOT NULL,
+
+    sha256 VARCHAR(64) NOT NULL,
+
+    criado_em_utc TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    atualizado_em_utc TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT ck_logotipo_dimensoes
+        CHECK (largura > 0 AND altura > 0),
+
+    CONSTRAINT ck_logotipo_sha256
+        CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+
+    -- 2 MB de margem; a aplicacao grava no maximo 512x512.
+    CONSTRAINT ck_logotipo_tamanho
+        CHECK (octet_length(conteudo_png) <= 2097152)
+);
+
+
 -- ============================================================
 -- AUDITORIA: NOVO EVENTO
 -- ============================================================
@@ -97,9 +131,12 @@ CHECK (
 ALTER TABLE public.configuracoes_empresas
 ENABLE ROW LEVEL SECURITY;
 
+ALTER TABLE public.logotipos_empresas
+ENABLE ROW LEVEL SECURITY;
+
 
 REVOKE ALL PRIVILEGES
-ON TABLE public.configuracoes_empresas
+ON TABLE public.configuracoes_empresas, public.logotipos_empresas
 FROM PUBLIC;
 
 
@@ -124,7 +161,8 @@ BEGIN
 
             EXECUTE format(
                 'REVOKE ALL PRIVILEGES ON TABLE
-                 public.configuracoes_empresas FROM %I',
+                 public.configuracoes_empresas,
+                 public.logotipos_empresas FROM %I',
                 papel
             );
 
@@ -150,6 +188,7 @@ COMMIT;
 -- e feita em persistencia_configuracoes_corporativas.py.
 --
 -- Reversao (somente com autorizacao):
+--   DROP TABLE public.logotipos_empresas;
 --   DROP TABLE public.configuracoes_empresas;
 --   e restaurar ck_auditoria_evento sem 'configuracao_alterada'
 --   depois de remover ou reclassificar esses registros.

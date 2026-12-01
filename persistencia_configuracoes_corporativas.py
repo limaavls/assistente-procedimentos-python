@@ -11,8 +11,9 @@ from sqlalchemy.orm import Session
 
 import auditoria
 from configuracoes_corporativas import ConfiguracaoCorporativa
+from logotipos_corporativos import processar_logotipo
 from controle_acesso import ErroAcesso
-from modelos import ConfiguracaoEmpresa, Usuario
+from modelos import ConfiguracaoEmpresa, LogotipoEmpresa, Usuario
 
 _CAMPOS = tuple(
     campo.name for campo in fields(ConfiguracaoCorporativa) if campo.name != "empresa_id"
@@ -52,8 +53,8 @@ def salvar_configuracao(
     if not isinstance(configuracao, ConfiguracaoCorporativa):
         raise TypeError("configuracao deve ser ConfiguracaoCorporativa.")
 
-    usuario = _usuario_autorizado(sessao, usuario_id)
-    if usuario.perfil != "administrador" or configuracao.empresa_id != usuario.empresa_id:
+    usuario = _administrador_autorizado(sessao, usuario_id)
+    if configuracao.empresa_id != usuario.empresa_id:
         raise ErroAcesso("Acesso não autorizado.")
 
     registro = sessao.get(ConfiguracaoEmpresa, usuario.empresa_id)
@@ -81,3 +82,59 @@ def salvar_configuracao(
         )
 
     return configuracao
+
+
+def _administrador_autorizado(sessao: Session, usuario_id: str) -> Usuario:
+    usuario = _usuario_autorizado(sessao, usuario_id)
+    if usuario.perfil != "administrador":
+        raise ErroAcesso("Acesso não autorizado.")
+    return usuario
+
+
+def obter_logotipo(sessao: Session, *, usuario_id: str) -> bytes | None:
+    """PNG do logotipo da empresa do usuário, ou None se não houver."""
+    usuario = _usuario_autorizado(sessao, usuario_id)
+    registro = sessao.get(LogotipoEmpresa, usuario.empresa_id)
+    return registro.conteudo_png if registro is not None else None
+
+
+def salvar_logotipo(sessao: Session, *, usuario_id: str, dados: bytes) -> None:
+    """Valida, reprocessa e grava o logotipo. Exige administrador ativo."""
+    usuario = _administrador_autorizado(sessao, usuario_id)
+    logotipo = processar_logotipo(dados)
+
+    registro = sessao.get(LogotipoEmpresa, usuario.empresa_id)
+    if registro is not None and registro.sha256 == logotipo.sha256:
+        return
+    if registro is None:
+        registro = LogotipoEmpresa(empresa_id=usuario.empresa_id)
+        sessao.add(registro)
+    registro.conteudo_png = logotipo.conteudo
+    registro.largura = logotipo.largura
+    registro.altura = logotipo.altura
+    registro.sha256 = logotipo.sha256
+    sessao.flush()
+
+    auditoria.registrar_evento(
+        sessao,
+        empresa_id=usuario.empresa_id,
+        usuario_id=usuario.id,
+        evento="configuracao_alterada",
+        detalhes=f"Logotipo alterado (sha256 {logotipo.sha256})",
+    )
+
+
+def remover_logotipo(sessao: Session, *, usuario_id: str) -> None:
+    usuario = _administrador_autorizado(sessao, usuario_id)
+    registro = sessao.get(LogotipoEmpresa, usuario.empresa_id)
+    if registro is None:
+        return
+    sessao.delete(registro)
+    sessao.flush()
+    auditoria.registrar_evento(
+        sessao,
+        empresa_id=usuario.empresa_id,
+        usuario_id=usuario.id,
+        evento="configuracao_alterada",
+        detalhes="Logotipo removido",
+    )

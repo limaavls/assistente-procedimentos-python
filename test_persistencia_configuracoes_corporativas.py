@@ -1,14 +1,27 @@
 import dataclasses
+import io
 import unittest
+
+from PIL import Image
 
 import banco
 import controle_acesso as ca
 from configuracoes_corporativas import ConfiguracaoCorporativa
-from modelos import ConfiguracaoEmpresa, Empresa, RegistroAuditoria
+from logotipos_corporativos import ErroLogotipo
+from modelos import ConfiguracaoEmpresa, Empresa, LogotipoEmpresa, RegistroAuditoria
 from persistencia_configuracoes_corporativas import (
     obter_configuracao,
+    obter_logotipo,
+    remover_logotipo,
     salvar_configuracao,
+    salvar_logotipo,
 )
+
+
+def png(cor=(200, 0, 0, 255)) -> bytes:
+    saida = io.BytesIO()
+    Image.new("RGBA", (40, 20), cor).save(saida, format="PNG")
+    return saida.getvalue()
 
 
 class TestPersistenciaConfiguracoes(unittest.TestCase):
@@ -159,6 +172,56 @@ class TestPersistenciaConfiguracoes(unittest.TestCase):
             sessao.delete(sessao.get(Empresa, self.ids["empresa_a"]))
         with banco.abrir_sessao(self.fabrica) as sessao:
             self.assertEqual(sessao.query(ConfiguracaoEmpresa).count(), 0)
+
+    def test_logotipo_salvo_pelo_admin_e_lido_pelo_colaborador(self):
+        with banco.abrir_sessao(self.fabrica) as sessao:
+            self.assertIsNone(obter_logotipo(sessao, usuario_id=self.ids["colaborador_a"]))
+            salvar_logotipo(sessao, usuario_id=self.ids["administrador_a"], dados=png())
+        with banco.abrir_sessao(self.fabrica) as sessao:
+            conteudo = obter_logotipo(sessao, usuario_id=self.ids["colaborador_a"])
+            self.assertEqual(conteudo[1:4], b"PNG")
+            self.assertIsNone(obter_logotipo(sessao, usuario_id=self.ids["colaborador_b"]))
+            self.assertEqual(sessao.query(RegistroAuditoria).count(), 1)
+
+    def test_logotipo_igual_nao_duplica_auditoria(self):
+        with banco.abrir_sessao(self.fabrica) as sessao:
+            admin = self.ids["administrador_a"]
+            salvar_logotipo(sessao, usuario_id=admin, dados=png())
+            salvar_logotipo(sessao, usuario_id=admin, dados=png())
+            salvar_logotipo(sessao, usuario_id=admin, dados=png((0, 0, 200, 255)))
+            self.assertEqual(sessao.query(LogotipoEmpresa).count(), 1)
+            self.assertEqual(sessao.query(RegistroAuditoria).count(), 2)
+
+    def test_colaborador_nao_salva_nem_remove_logotipo(self):
+        with banco.abrir_sessao(self.fabrica) as sessao:
+            salvar_logotipo(sessao, usuario_id=self.ids["administrador_a"], dados=png())
+            for funcao, extra in ((salvar_logotipo, {"dados": png()}), (remover_logotipo, {})):
+                with self.subTest(funcao=funcao.__name__):
+                    with self.assertRaises(ca.ErroAcesso):
+                        funcao(sessao, usuario_id=self.ids["colaborador_a"], **extra)
+            self.assertEqual(sessao.query(LogotipoEmpresa).count(), 1)
+
+    def test_admin_de_outra_empresa_nao_afeta_logotipo(self):
+        with banco.abrir_sessao(self.fabrica) as sessao:
+            salvar_logotipo(sessao, usuario_id=self.ids["administrador_a"], dados=png())
+            remover_logotipo(sessao, usuario_id=self.ids["administrador_b"])
+            self.assertIsNotNone(obter_logotipo(sessao, usuario_id=self.ids["colaborador_a"]))
+
+    def test_logotipo_invalido_nao_grava_nada(self):
+        with banco.abrir_sessao(self.fabrica) as sessao:
+            with self.assertRaises(ErroLogotipo):
+                salvar_logotipo(sessao, usuario_id=self.ids["administrador_a"], dados=b"<svg/>")
+            self.assertEqual(sessao.query(LogotipoEmpresa).count(), 0)
+            self.assertEqual(sessao.query(RegistroAuditoria).count(), 0)
+
+    def test_remover_logotipo(self):
+        with banco.abrir_sessao(self.fabrica) as sessao:
+            admin = self.ids["administrador_a"]
+            salvar_logotipo(sessao, usuario_id=admin, dados=png())
+            remover_logotipo(sessao, usuario_id=admin)
+            remover_logotipo(sessao, usuario_id=admin)
+            self.assertIsNone(obter_logotipo(sessao, usuario_id=admin))
+            self.assertEqual(sessao.query(RegistroAuditoria).count(), 2)
 
 
 if __name__ == "__main__":

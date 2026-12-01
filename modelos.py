@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Table,
     Text,
@@ -132,6 +133,12 @@ class Empresa(BaseModelo):
     )
 
     configuracao: Mapped["ConfiguracaoEmpresa | None"] = relationship(
+        back_populates="empresa",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+
+    logotipo: Mapped["LogotipoEmpresa | None"] = relationship(
         back_populates="empresa",
         cascade="all, delete-orphan",
         uselist=False,
@@ -986,5 +993,66 @@ class ConfiguracaoEmpresa(BaseModelo):
         return (
             "ConfiguracaoEmpresa("
             f"empresa_id={self.empresa_id!r}"
+            ")"
+        )
+
+
+class LogotipoEmpresa(BaseModelo):
+    """
+    Logotipo de uma empresa, já reprocessado como PNG.
+
+    Fica separado de configuracoes_empresas para que a leitura
+    da configuração não carregue a imagem.
+    """
+
+    __tablename__ = "logotipos_empresas"
+
+    __table_args__ = (
+        CheckConstraint(
+            "largura > 0 AND altura > 0",
+            name="ck_logotipo_dimensoes",
+        ),
+        CheckConstraint(
+            "length(sha256) = 64",
+            name="ck_logotipo_sha256",
+        ),
+    )
+
+    empresa_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey(
+            "empresas.id",
+            ondelete="CASCADE",
+        ),
+        primary_key=True,
+    )
+
+    conteudo_png: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    largura: Mapped[int] = mapped_column(Integer, nullable=False)
+    altura: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+
+    criado_em_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=agora_utc,
+    )
+
+    atualizado_em_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=agora_utc,
+        onupdate=agora_utc,
+    )
+
+    empresa: Mapped["Empresa"] = relationship(
+        back_populates="logotipo",
+    )
+
+    def __repr__(self) -> str:
+        return (
+            "LogotipoEmpresa("
+            f"empresa_id={self.empresa_id!r}, "
+            f"sha256={self.sha256!r}"
             ")"
         )
