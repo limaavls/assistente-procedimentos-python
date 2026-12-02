@@ -19,6 +19,7 @@ from assistente_corporativo import (
     ErroAssistenteCorporativo,
     executar_consulta_corporativa,
 )
+from painel_personalizacao import renderizar_personalizacao
 
 
 BASE = Path(__file__).resolve().parent
@@ -798,6 +799,16 @@ def main():
             "Usuário sem área vinculada. "
             "Acesso restrito a documentos gerais."
         )
+
+    # Só conveniência visual: a gravação revalida perfil e empresa.
+    if vinculo.perfil == "administrador":
+
+        with st.sidebar.expander("Personalização"):
+
+            renderizar_personalizacao(
+                fabrica,
+                vinculo.usuario_id,
+            )
 
     st.sidebar.divider()
 

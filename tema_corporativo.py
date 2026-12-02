@@ -65,7 +65,9 @@ def tema_css(configuracao: ConfiguracaoCorporativa) -> str:
         "{background-color:var(--marca-fundo);color:var(--marca-texto);}"
         '[data-testid="stSidebar"],[data-testid="stBottom"] > div'
         "{background-color:var(--marca-fundo);}"
-        '[data-testid="stMarkdownContainer"],[data-testid="stCaptionContainer"]'
+        # Fora de botões: eles mantêm as cores do tema base do Streamlit.
+        '[data-testid="stMarkdownContainer"]:not(button *),'
+        '[data-testid="stCaptionContainer"]:not(button *)'
         "{color:var(--marca-texto);}"
         "h1,h2,h3{color:var(--marca-titulo) !important;}"
         'a,[data-testid="stMarkdownContainer"] a{color:var(--marca-destaque);}'
