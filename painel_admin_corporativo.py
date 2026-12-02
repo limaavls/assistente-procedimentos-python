@@ -3,6 +3,11 @@ import streamlit as st
 from sqlalchemy import select
 import banco
 import controle_acesso as ca
+from acesso_painel_admin import (
+    ErroAcessoPainel,
+    autorizar_operador,
+    carregar_operadores,
+)
 import governanca_documental as gd
 import importacao_corporativa as ic
 import painel_auditoria_corporativa as pac
@@ -1105,6 +1110,50 @@ def aba_versoes(
                 )
 
 
+def exigir_operador():
+    """
+    Interrompe a página para quem não é operador da plataforma.
+
+    Nada do painel (nem a lista de empresas) é carregado antes daqui.
+    """
+    if not st.user.is_logged_in:
+        st.title(
+            "🏢 Administração Corporativa"
+        )
+        st.caption(
+            "Acesso restrito aos operadores da plataforma."
+        )
+        st.button(
+            "Entrar com Google",
+            type="primary",
+            on_click=st.login,
+        )
+        st.stop()
+    try:
+        identidade = autorizar_operador(
+            dict(st.user),
+            carregar_operadores(BASE),
+        )
+    except ErroAcessoPainel as erro:
+        st.error(
+            str(erro)
+        )
+        st.button(
+            "Sair",
+            on_click=st.logout,
+        )
+        st.stop()
+    st.sidebar.write(
+        f"**Operador:** {identidade.email}"
+    )
+    st.sidebar.button(
+        "Sair",
+        on_click=st.logout,
+        key="admin_logout",
+    )
+    return identidade
+
+
 def main():
     st.set_page_config(
         page_title=(
@@ -1113,6 +1162,7 @@ def main():
         page_icon="🏢",
         layout="wide",
     )
+    exigir_operador()
     st.title(
         "🏢 Administração Corporativa"
     )
