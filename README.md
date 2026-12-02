@@ -1860,6 +1860,31 @@ O painel administrativo não recebeu a aba de personalização porque ainda não
 
 ---
 
+# Demonstração comercial
+
+Etapa 9. O script `semear_demonstracao.py` cria a empresa de demonstração **Panda Solutions** com conteúdo fictício:
+
+- Três áreas: Almoxarifado, Recursos Humanos e Financeiro.
+- Quatro POPs fictícios em `demonstracao/pops/`, publicados como versões vigentes. O POP de TI é geral; os demais pertencem a uma área.
+- Um administrador com o e-mail Google informado e dois usuários fictícios (`@panda-demo.invalid`, que não fazem login) para demonstrar perfis e áreas.
+- Identidade visual Panda Solutions e, opcionalmente, o logotipo.
+
+```powershell
+python semear_demonstracao.py --admin-email seu-email@gmail.com --logo caminho\logo.png
+```
+
+Por padrão, grava em `.dados_corporativos/demonstracao.db`, separado do banco de trabalho. Outro banco exige `--banco URL --executar`; sem `--executar`, apenas simula. Executar de novo não duplica dados.
+
+Para abrir o chat com o banco da demonstração, a variável de ambiente tem prioridade sobre o `.env`:
+
+```powershell
+$env:DATABASE_URL="sqlite:///C:/caminho/do/repositorio/.dados_corporativos/demonstracao.db"; python -m streamlit run chat_corporativo.py --server.address=127.0.0.1 --server.port=8501
+```
+
+Perguntas sugeridas: "Com quantos dias de antecedência devo pedir férias?", "Qual o prazo de atendimento de um chamado crítico?", "Qual o limite diário de alimentação no reembolso?".
+
+---
+
 # Google Drive
 
 A versão original possui integração com uma pasta previamente aprovada no Google Drive.
