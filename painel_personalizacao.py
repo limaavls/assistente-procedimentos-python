@@ -84,7 +84,7 @@ def renderizar_personalizacao(fabrica, usuario_id: str) -> None:
         boas_vindas = st.text_area("Mensagem de boas-vindas", atual.mensagem_boas_vindas)
         descricao = st.text_area("Descrição", atual.descricao or "")
         fontes = st.checkbox("Mostrar fontes já expandidas", atual.fontes_expandidas)
-        historico = st.checkbox("Mostrar histórico já expandido", atual.historico_expandido)
+        historico = st.checkbox("Mostrar perguntas anteriores por padrão", atual.historico_expandido)
         enviado = st.form_submit_button("Salvar identidade", type="primary")
 
     if enviado:

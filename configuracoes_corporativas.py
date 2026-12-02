@@ -104,7 +104,7 @@ class ConfiguracaoCorporativa:
     descricao: str | None = None
     # Só a forma de exibir: fontes e histórico continuam sempre acessíveis.
     fontes_expandidas: bool = False
-    historico_expandido: bool = False
+    historico_expandido: bool = True  # padrão = comportamento original do chat
 
     def __post_init__(self) -> None:
         textos = (

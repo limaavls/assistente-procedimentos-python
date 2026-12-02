@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS public.configuracoes_empresas (
 
     fontes_expandidas BOOLEAN NOT NULL DEFAULT FALSE,
 
-    historico_expandido BOOLEAN NOT NULL DEFAULT FALSE,
+    historico_expandido BOOLEAN NOT NULL DEFAULT TRUE,
 
     criado_em_utc TIMESTAMPTZ NOT NULL DEFAULT now(),
 

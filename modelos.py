@@ -969,7 +969,7 @@ class ConfiguracaoEmpresa(BaseModelo):
     historico_expandido: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,
-        default=False,
+        default=True,
     )
 
     criado_em_utc: Mapped[datetime] = mapped_column(
