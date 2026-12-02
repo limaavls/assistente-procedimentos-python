@@ -815,14 +815,14 @@ Estrutura de tabelas implementada:
 | areas | Áreas organizacionais. |
 | usuarios | Cadastro e perfis de usuários. |
 | usuario_areas | Associação entre usuários e áreas. |
-| documentos | Cadastro dos documentos. |
+| documentos_corporativos | Cadastro dos documentos. |
 | versoes_documento | Histórico e conteúdo das versões. |
 | registros_auditoria | Eventos corporativos. |
 | registros_utilizacao_ia | Monitoramento das chamadas à IA. |
 
 Total: oito tabelas na estrutura corporativa documentada.
 
-A etapa 8 acrescenta duas tabelas ao modelo da aplicação, definidas em `migrations/002_configuracoes_empresas.sql`. Essa migração foi escrita e revisada, mas **ainda não foi aplicada** em nenhum banco PostgreSQL ou Supabase:
+A etapa 8 acrescenta duas tabelas, definidas em `migrations/002_configuracoes_empresas.sql`. A migração foi aplicada no Supabase em 02/12/2026, com autorização do proprietário, diretamente no banco existente (sem ensaio prévio em banco descartável, porque o download oficial do PostgreSQL estava indisponível). Antes, foram feitos uma checagem somente leitura e um backup lógico local das oito tabelas. Depois, a estrutura foi conferida e uma gravação de teste foi revertida:
 
 | Tabela | Finalidade |
 | --- | --- |
@@ -1840,7 +1840,7 @@ O painel administrativo não recebeu a aba de personalização porque ainda não
 
 ## Limitações
 
-- A migração 002 não foi aplicada em PostgreSQL ou Supabase.
+- A migração 002 não foi ensaiada em banco descartável antes de ser aplicada no Supabase.
 - O CSS depende de seletores internos do Streamlit (`data-testid`). Revalide visualmente a cada atualização do Streamlit.
 - O tema não altera a paleta base do Streamlit (clara ou escura). Campos de entrada mantêm as cores do tema base.
 - O Streamlit continua exibindo seu limite global de upload. O limite efetivo de 2 MB é aplicado pela aplicação.
@@ -2605,7 +2605,7 @@ A existência de testes aprovados não equivale à homologação para produção
 | 5 | Auditoria corporativa | Implementada |
 | 6 | Segurança inicial da IA | Implementada com pendências |
 | 7 | Métricas, custos e desempenho | Implementada, em finalização |
-| 8 | Identidade visual e configurações | Implementada localmente, migração não aplicada |
+| 8 | Identidade visual e configurações | Implementada; migração 002 aplicada no Supabase |
 | 9 | Demonstração comercial | Planejada |
 | 10 | Automação com n8n | Planejada |
 
@@ -2654,7 +2654,7 @@ A validação visual completa no navegador ainda deve ser formalmente registrada
 | Subetapa | Funcionalidade | Situação |
 | --- | --- | --- |
 | 8.1 | Estrutura de configurações corporativas | Implementada e testada |
-| 8.2 | Persistência | Implementada e testada; migração 002 não aplicada |
+| 8.2 | Persistência | Implementada e testada; migração 002 aplicada no Supabase |
 | 8.3 | Nome comercial e identidade | Implementada e testada |
 | 8.4 | Logotipo | Implementada e testada |
 | 8.5 | Cores | Implementada, testada e validada visualmente |
