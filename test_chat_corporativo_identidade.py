@@ -29,7 +29,7 @@ def _chat_logado(database_url: str, email: str, historico: list | None = None, c
         st.session_state["corp_contexto_conversa"] = contexto
 
     fabrica = banco.criar_fabrica_sessoes(banco.criar_engine_banco(database_url))
-    usuario = type("Usuario", (), {"is_logged_in": True})()
+    usuario = {"is_logged_in": True}  # st.user é um mapeamento
     with patch.object(cc, "obter_fabrica", return_value=fabrica), \
             patch.object(cc.st, "user", usuario), \
             patch.object(cc, "claims_do_streamlit", return_value={"email": email, "sub": "1"}):
