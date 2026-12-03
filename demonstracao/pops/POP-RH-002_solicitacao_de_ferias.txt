@@ -1,0 +1,22 @@
+DOCUMENTO FICTÍCIO — DEMONSTRAÇÃO COMERCIAL
+Empresa de demonstração: Panda Solutions
+
+POP-RH-002 — Solicitação de férias
+Área: Recursos Humanos
+
+1. Objetivo
+Definir como colaboradores solicitam férias e como o gestor aprova.
+
+2. Prazos
+2.1 A solicitação deve ser feita com no mínimo 45 dias de antecedência da data de início.
+2.2 O gestor tem até 5 dias úteis para aprovar ou recusar.
+
+3. Como solicitar
+3.1 Preencha o formulário de férias no portal interno informando data de início e quantidade de dias.
+3.2 As férias podem ser divididas em até três períodos. Um deles deve ter pelo menos 14 dias corridos e os demais pelo menos 5 dias corridos cada.
+3.3 Não é permitido iniciar férias nos dois dias que antecedem feriado ou descanso semanal remunerado.
+
+4. Aprovação
+4.1 O gestor verifica a cobertura da equipe antes de aprovar.
+4.2 Após a aprovação, o RH envia o aviso de férias por e-mail ao colaborador.
+4.3 O pagamento das férias é feito até 2 dias antes do início do período.

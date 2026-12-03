@@ -14,6 +14,7 @@ EVENTOS_VALIDOS = {
     "consulta",
     "consulta_sem_evidencia",
     "erro_consulta",
+    "configuracao_alterada",
 }
 
 

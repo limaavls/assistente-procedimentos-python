@@ -1,0 +1,21 @@
+DOCUMENTO FICTÍCIO — DEMONSTRAÇÃO COMERCIAL
+Empresa de demonstração: Panda Solutions
+
+POP-FIN-004 — Reembolso de despesas de viagem
+Área: Financeiro
+
+1. Objetivo
+Estabelecer as regras para reembolso de despesas em viagens a trabalho.
+
+2. Despesas reembolsáveis
+2.1 Transporte, hospedagem e alimentação durante a viagem.
+2.2 O limite diário para alimentação é de R$ 120,00.
+2.3 Bebidas alcoólicas e multas de trânsito não são reembolsáveis.
+
+3. Como solicitar
+3.1 Envie o relatório de despesas em até 10 dias corridos após o retorno.
+3.2 Anexe a nota fiscal ou o recibo de cada despesa. Despesa sem comprovante não é reembolsada.
+3.3 O relatório deve ser aprovado pelo gestor imediato.
+
+4. Pagamento
+O reembolso é depositado na conta-salário em até 7 dias úteis após a aprovação do gestor.

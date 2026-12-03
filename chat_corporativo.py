@@ -19,6 +19,14 @@ from assistente_corporativo import (
     ErroAssistenteCorporativo,
     executar_consulta_corporativa,
 )
+from configuracoes_corporativas import ConfiguracaoCorporativa
+from identidade_corporativa import textos_identidade
+from painel_personalizacao import renderizar_personalizacao
+from persistencia_configuracoes_corporativas import (
+    obter_configuracao,
+    obter_logotipo,
+)
+from tema_corporativo import tema_css
 
 
 BASE = Path(__file__).resolve().parent
@@ -214,6 +222,38 @@ def registrar_auditoria_segura(
         )
 
         return False
+
+
+def carregar_identidade(
+    fabrica,
+    usuario_id: str,
+) -> tuple[ConfiguracaoCorporativa, bytes | None] | None:
+    """
+    Identidade visual da empresa do usuário.
+
+    Falha aqui nunca bloqueia a consulta: devolve None
+    e o chat usa a apresentação padrão.
+    """
+
+    try:
+
+        with banco.abrir_sessao(
+            fabrica
+        ) as sessao:
+
+            return (
+                obter_configuracao(sessao, usuario_id=usuario_id),
+                obter_logotipo(sessao, usuario_id=usuario_id),
+            )
+
+    except Exception:
+
+        LOGGER.warning(
+            "Não foi possível carregar a identidade "
+            "visual corporativa; usando o padrão."
+        )
+
+        return None
 
 
 def registrar_utilizacao_ia_segura(
@@ -502,6 +542,7 @@ def historico_para_exibicao(
 
 def renderizar_resposta_salva(
     dados,
+    fontes_expandidas: bool = False,
 ):
 
     mensagem = (
@@ -540,7 +581,10 @@ def renderizar_resposta_salva(
             f"(v{fonte['versao']})"
         )
 
-        with st.expander(titulo):
+        with st.expander(
+            titulo,
+            expanded=fontes_expandidas,
+        ):
 
             if fonte.get("tipo"):
 
@@ -614,7 +658,7 @@ def main():
         initial_sidebar_state="expanded",
     )
 
-    if not st.user.is_logged_in:
+    if not st.user.get("is_logged_in", False):
 
         tela_login()
 
@@ -799,6 +843,16 @@ def main():
             "Acesso restrito a documentos gerais."
         )
 
+    # Só conveniência visual: a gravação revalida perfil e empresa.
+    if vinculo.perfil == "administrador":
+
+        with st.sidebar.expander("Personalização"):
+
+            renderizar_personalizacao(
+                fabrica,
+                vinculo.usuario_id,
+            )
+
     st.sidebar.divider()
 
     if st.sidebar.button(
@@ -823,10 +877,55 @@ def main():
 
         st.stop()
 
-    st.title(
-        "🏢 Assistente Corporativo"
+    identidade = carregar_identidade(
+        fabrica,
+        vinculo.usuario_id,
     )
 
+    configuracao = None
+
+    if identidade is None:
+
+        st.title(
+            "🏢 Assistente Corporativo"
+        )
+
+    else:
+
+        configuracao, logotipo = identidade
+
+        textos = textos_identidade(
+            configuracao
+        )
+
+        st.set_page_config(
+            page_title=textos.titulo_pagina,
+        )
+
+        # CSS montado só de cores #RRGGBB validadas; nenhum texto da empresa.
+        st.markdown(
+            tema_css(configuracao),
+            unsafe_allow_html=True,
+        )
+
+        if logotipo:
+
+            st.image(
+                logotipo,
+                width=160,
+            )
+
+        st.title(
+            textos.subtitulo
+        )
+
+        if textos.descricao:
+
+            st.caption(
+                textos.descricao
+            )
+
+    # Aviso de segurança fixo: não é personalizável.
     st.caption(
         "Respostas baseadas somente em documentos "
         "vigentes e permitidos para seu perfil."
@@ -842,7 +941,38 @@ def main():
         "corp_historico"
     ]
 
-    for turno in historico:
+    fontes_expandidas = bool(
+        configuracao
+        and configuracao.fontes_expandidas
+    )
+
+    if not historico and configuracao is not None:
+
+        with st.chat_message("assistant"):
+
+            st.markdown(
+                textos.boas_vindas
+            )
+
+    quantidade_anteriores = len(historico) - 1
+
+    mostrar_anteriores = True
+
+    if quantidade_anteriores > 0 and configuracao is not None:
+
+        # Toggle em vez de expander: as fontes já usam expanders,
+        # que não podem ser aninhados. Nada é removido da conversa.
+        mostrar_anteriores = st.toggle(
+            f"Mostrar perguntas anteriores ({quantidade_anteriores})",
+            value=configuracao.historico_expandido,
+            key=f"corp_mostrar_anteriores_{vinculo.usuario_id}",
+        )
+
+    for indice, turno in enumerate(historico):
+
+        if indice < quantidade_anteriores and not mostrar_anteriores:
+
+            continue
 
         with st.chat_message("user"):
 
@@ -853,7 +983,8 @@ def main():
         with st.chat_message("assistant"):
 
             renderizar_resposta_salva(
-                turno["resposta"]
+                turno["resposta"],
+                fontes_expandidas,
             )
 
     pendente = estado[

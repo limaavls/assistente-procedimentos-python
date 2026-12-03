@@ -18,6 +18,20 @@ from modelos import Empresa
 BASE = Path(__file__).resolve().parent
 
 
+OPERADOR = "operador@plataforma.com"
+
+
+class UsuarioSimulado(dict):
+    """Imita st.user: mapeamento de claims com is_logged_in."""
+
+    def __init__(self, logado=True, **claims):
+        super().__init__(claims, is_logged_in=logado)
+
+
+def operador_logado(email=OPERADOR, verificado=True):
+    return UsuarioSimulado(email=email, email_verified=verificado, sub="1")
+
+
 ABAS_ESPERADAS = (
     "Empresas",
     "Áreas",
@@ -114,7 +128,11 @@ class TestPainelAdminCorporativo(
 
             return empresa.id
 
-    def executar_dashboard(self):
+    def executar_dashboard(
+        self,
+        usuario=None,
+        operadores=OPERADOR,
+    ):
 
         """
         Executa o painel utilizando exclusivamente
@@ -122,6 +140,8 @@ class TestPainelAdminCorporativo(
 
         Reutiliza o engine criado no setUp,
         evitando conexões adicionais não controladas.
+
+        Por padrão, entra como operador autorizado.
         """
 
         with patch.dict(
@@ -131,8 +151,17 @@ class TestPainelAdminCorporativo(
             {
                 "DATABASE_URL": (
                     self.database_url
-                )
+                ),
+                "OPERADORES_PLATAFORMA": operadores,
             },
+
+        ), patch.object(
+
+            st,
+
+            "user",
+
+            usuario if usuario is not None else operador_logado(),
 
         ), patch.object(
 
@@ -180,6 +209,33 @@ class TestPainelAdminCorporativo(
                 f"{erros}"
             ),
         )
+
+    def test_sem_login_mostra_apenas_entrada(self):
+        self.criar_empresa_teste("Empresa Secreta", "empresa-secreta")
+        tela = self.executar_dashboard(usuario=UsuarioSimulado(logado=False))
+        self.verificar_ausencia_excecoes(tela)
+        self.assertEqual(len(tela.tabs), 0)
+        self.assertIn("Entrar com Google", [b.label for b in tela.button])
+        self.assertNotIn("Empresa Secreta", str(tela))
+
+    def test_usuario_logado_que_nao_e_operador_e_bloqueado(self):
+        self.criar_empresa_teste("Empresa Secreta", "empresa-secreta")
+        for usuario in (
+            operador_logado(email="intruso@outra.com"),
+            operador_logado(verificado=False),
+        ):
+            with self.subTest(usuario=dict(usuario)):
+                tela = self.executar_dashboard(usuario=usuario)
+                self.verificar_ausencia_excecoes(tela)
+                self.assertEqual(len(tela.tabs), 0)
+                self.assertEqual([e.value for e in tela.error], ["Acesso não autorizado."])
+                self.assertNotIn("Empresa Secreta", str(tela))
+
+    def test_sem_operadores_configurados_ninguem_entra(self):
+        tela = self.executar_dashboard(operadores="")
+        self.verificar_ausencia_excecoes(tela)
+        self.assertEqual(len(tela.tabs), 0)
+        self.assertEqual(len(tela.error), 1)
 
     def test_database_url_local(self):
 
