@@ -25,8 +25,7 @@ class UsuarioSimulado(dict):
     """Imita st.user: mapeamento de claims com is_logged_in."""
 
     def __init__(self, logado=True, **claims):
-        super().__init__(claims)
-        self.is_logged_in = logado
+        super().__init__(claims, is_logged_in=logado)
 
 
 def operador_logado(email=OPERADOR, verificado=True):

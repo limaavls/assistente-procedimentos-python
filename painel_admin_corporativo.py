@@ -1116,7 +1116,7 @@ def exigir_operador():
 
     Nada do painel (nem a lista de empresas) é carregado antes daqui.
     """
-    if not st.user.is_logged_in:
+    if not st.user.get("is_logged_in", False):
         st.title(
             "🏢 Administração Corporativa"
         )
