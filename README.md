@@ -815,12 +815,23 @@ Estrutura de tabelas implementada:
 | areas | Áreas organizacionais. |
 | usuarios | Cadastro e perfis de usuários. |
 | usuario_areas | Associação entre usuários e áreas. |
-| documentos | Cadastro dos documentos. |
+| documentos_corporativos | Cadastro dos documentos. |
 | versoes_documento | Histórico e conteúdo das versões. |
 | registros_auditoria | Eventos corporativos. |
 | registros_utilizacao_ia | Monitoramento das chamadas à IA. |
 
 Total: oito tabelas na estrutura corporativa documentada.
+
+A etapa 8 acrescenta duas tabelas, definidas em `migrations/002_configuracoes_empresas.sql`. A migração foi aplicada no Supabase em 02/12/2026, com autorização do proprietário, diretamente no banco existente (sem ensaio prévio em banco descartável, porque o download oficial do PostgreSQL estava indisponível). Antes, foram feitos uma checagem somente leitura e um backup lógico local das oito tabelas. Depois, a estrutura foi conferida e uma gravação de teste foi revertida:
+
+| Tabela | Finalidade |
+| --- | --- |
+| configuracoes_empresas | Identidade visual e textual de cada empresa (uma linha por empresa). |
+| logotipos_empresas | Logotipo reprocessado como PNG (uma linha por empresa). |
+
+A mesma migração passa a aceitar o evento `configuracao_alterada` na restrição `ck_auditoria_evento` de `registros_auditoria`.
+
+Bancos SQLite locais já existentes recebem as tabelas novas pelo `create_all`, mas **não** recebem a nova restrição de auditoria. Neles, salvar a personalização falha até o banco local ser recriado ou migrado.
 
 ## Migração do monitoramento
 
@@ -918,13 +929,25 @@ Documentos podem possuir:
 
 A consulta corporativa considera os vínculos e as permissões aplicáveis.
 
+## Acesso ao painel administrativo
+
+O painel administrativo é o console do operador da plataforma: lista todas as empresas, cadastra empresas e exibe a auditoria de todas elas.
+
+Por isso, o acesso não depende do perfil de um usuário dentro de uma empresa. Ele exige:
+
+- Login Google pelo mesmo mecanismo do chat corporativo.
+- E-mail confirmado pelo provedor (`email_verified`).
+- E-mail presente em `OPERADORES_PLATAFORMA`, no `.env` ou no ambiente, separado por vírgula ou ponto e vírgula.
+
+Sem `OPERADORES_PLATAFORMA` configurado, ninguém entra. Nenhum dado do painel é carregado antes dessa verificação (`acesso_painel_admin.py`).
+
 ## Limitações atuais
 
-A autenticação do chat corporativo não equivale à proteção integral do painel administrativo.
+- O operador tem acesso a todas as empresas. Administradores de cada empresa ainda não possuem um painel restrito à própria empresa; a personalização da identidade é feita por eles no chat corporativo.
+- Entradas e saídas do painel administrativo ainda não são registradas na auditoria, porque o operador não pertence a uma empresa.
+- O banco continua acessado com credenciais privilegiadas; RLS e privilégios mínimos seguem pendentes.
 
-O painel administrativo ainda exige autenticação e autorização próprias, incluindo a validação da empresa autorizada para o administrador.
-
-Por esse motivo, deve permanecer restrito ao ambiente local de desenvolvimento.
+O painel não deve ser exposto publicamente enquanto essas pendências existirem.
 
 ---
 
@@ -1789,6 +1812,54 @@ A autorização administrativa, a auditoria de exportações e os limites de tam
 
 ---
 
+# Identidade visual corporativa
+
+Etapa 8. Cada empresa pode ter nome comercial, nome do assistente, três cores, mensagem de boas-vindas, descrição, logotipo e preferências de exibição próprias. Empresas sem personalização usam os valores padrão e o comportamento original do chat.
+
+## Módulos
+
+| Módulo | Responsabilidade |
+| --- | --- |
+| `configuracoes_corporativas.py` | Dataclass imutável `ConfiguracaoCorporativa`, validação de textos e cores `#RRGGBB`, luminância e contraste WCAG. |
+| `persistencia_configuracoes_corporativas.py` | Leitura e gravação da configuração e do logotipo, com autorização e auditoria. |
+| `logotipos_corporativos.py` | Validação e reprocessamento seguro de logotipos. |
+| `identidade_corporativa.py` | Textos prontos para exibição, com escape de Markdown. |
+| `tema_corporativo.py` | CSS do tema, montado somente a partir de cores validadas. |
+| `painel_personalizacao.py` | Tela de personalização exibida no chat corporativo. |
+
+## Controles de segurança
+
+- A empresa é sempre derivada do usuário autenticado, nunca de um `empresa_id` vindo da interface.
+- Somente administradores ativos de empresas ativas gravam a configuração ou o logotipo. A verificação ocorre na camada de persistência; ocultar a tela é apenas conveniência.
+- Cada alteração gera o evento `configuracao_alterada`, com os nomes dos campos alterados e sem os valores.
+- Textos da empresa passam por escape de Markdown antes da exibição: links, imagens externas, HTML, LaTeX e diretivas do Streamlit aparecem como texto literal.
+- O CSS do tema contém apenas cores `#RRGGBB` revalidadas e seletores fixos. Nenhum texto da empresa entra no CSS.
+- Cada combinação de cores mantém contraste mínimo WCAG AA (4,5:1 para texto, 3:1 para títulos). Uma cor sem contraste suficiente é substituída pela cor do texto.
+- Configurações visuais não alteram permissões, citações nem auditoria. O aviso sobre documentos vigentes e permitidos é fixo, e as fontes continuam sempre acessíveis: as preferências só definem se aparecem abertas ou fechadas.
+
+## Logotipo
+
+- Aceita apenas PNG, JPEG ou WebP, identificados pela assinatura real do arquivo.
+- Limite de 2 MB, conferido antes da leitura do upload, e de 16 milhões de pixels, conferido antes da decodificação.
+- Imagens animadas, SVG e URLs externas não são aceitos.
+- A imagem é sempre regravada como PNG de até 512 px, sem metadados.
+
+## Onde a personalização é feita
+
+A tela de personalização fica na barra lateral do chat corporativo, que possui login Google, e só aparece para administradores.
+
+O painel administrativo não recebeu a aba de personalização porque ainda não possui autenticação. Selecionar um administrador manualmente seria uma autenticação fictícia.
+
+## Limitações
+
+- A migração 002 não foi ensaiada em banco descartável antes de ser aplicada no Supabase.
+- O CSS depende de seletores internos do Streamlit (`data-testid`). Revalide visualmente a cada atualização do Streamlit.
+- O tema não altera a paleta base do Streamlit (clara ou escura). Campos de entrada mantêm as cores do tema base.
+- O Streamlit continua exibindo seu limite global de upload. O limite efetivo de 2 MB é aplicado pela aplicação.
+- A validação visual foi feita com login simulado e banco descartável, não com login Google real.
+
+---
+
 # Google Drive
 
 A versão original possui integração com uma pasta previamente aprovada no Google Drive.
@@ -1913,6 +1984,7 @@ Exemplo ilustrativo:
 GEMINI_API_KEY=SUA_CHAVE
 GEMINI_MODEL=gemini-3.5-flash-lite
 DATABASE_URL=SUA_URL_DE_CONEXAO
+OPERADORES_PLATAFORMA=operador@exemplo.com
 ```
 
 Substitua os exemplos pelas configurações adequadas do seu ambiente.
@@ -2161,7 +2233,8 @@ assistente-procedimentos-python/
 |       +-- testes.yml
 |
 |-- migrations/
-|   +-- 001_monitoramento_ia.sql
+|   |-- 001_monitoramento_ia.sql
+|   +-- 002_configuracoes_empresas.sql
 |
 |-- documentos/
 |
@@ -2231,6 +2304,13 @@ assistente-procedimentos-python/
 |
 |-- validar_custos_ia.py
 |-- validar_desempenho_ia.py
+|
+|-- configuracoes_corporativas.py
+|-- persistencia_configuracoes_corporativas.py
+|-- logotipos_corporativos.py
+|-- identidade_corporativa.py
+|-- tema_corporativo.py
+|-- painel_personalizacao.py
 |
 |-- test_*.py
 |
@@ -2365,6 +2445,7 @@ Resultados históricos:
 | Regressão anterior à etapa 7 | 492 testes aprovados. |
 | Integridade adicional PostgreSQL | 3 verificações aprovadas. |
 | Regressão da etapa 7 (27/11/2026) | 1.908 testes; resultado OK em 38,515 segundos. |
+| Regressão da etapa 8 (02/12/2026) | 1.979 testes; resultado OK (Python 3.15, sem OCR real instalado). |
 
 Não são utilizadas contagens estimadas como resultados definitivos.
 
@@ -2537,7 +2618,7 @@ A existência de testes aprovados não equivale à homologação para produção
 | 5 | Auditoria corporativa | Implementada |
 | 6 | Segurança inicial da IA | Implementada com pendências |
 | 7 | Métricas, custos e desempenho | Implementada, em finalização |
-| 8 | Identidade visual e configurações | Planejada |
+| 8 | Identidade visual e configurações | Implementada; migração 002 aplicada no Supabase |
 | 9 | Demonstração comercial | Planejada |
 | 10 | Automação com n8n | Planejada |
 
@@ -2581,18 +2662,26 @@ A validação visual completa no navegador ainda deve ser formalmente registrada
 
 ---
 
+# Detalhamento da etapa 8
+
+| Subetapa | Funcionalidade | Situação |
+| --- | --- | --- |
+| 8.1 | Estrutura de configurações corporativas | Implementada e testada |
+| 8.2 | Persistência | Implementada e testada; migração 002 aplicada no Supabase |
+| 8.3 | Nome comercial e identidade | Implementada e testada |
+| 8.4 | Logotipo | Implementada e testada |
+| 8.5 | Cores | Implementada, testada e validada visualmente |
+| 8.6 | Configurações do assistente | Coberta pelos campos da 8.1 |
+| 8.7 | Padronização visual | Parcial: tema aplicado ao chat corporativo |
+| 8.8 | Interface de personalização | No chat corporativo, só para administradores |
+| 8.9 | Integração com o chat | Implementada, testada e validada com login simulado |
+| 8.10 | Testes, documentação e versionamento | Documentação atualizada; branch sem push |
+
+---
+
 # Próximas etapas
 
 A sequência planejada é:
-
-## Etapa 8 — Identidade visual e configurações
-
-- Padronização das interfaces.
-- Identidade visual.
-- Organização do painel.
-- Configurações corporativas.
-- Personalização por empresa.
-- Melhoria da experiência de utilização.
 
 ## Etapa 9 — Demonstração comercial
 
