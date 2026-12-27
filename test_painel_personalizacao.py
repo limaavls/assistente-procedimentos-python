@@ -6,7 +6,7 @@ from streamlit.testing.v1 import AppTest
 
 import banco
 import controle_acesso as ca
-from modelos import ConfiguracaoEmpresa, Empresa
+from modelos import ConfiguracaoEmpresa, Empresa, TokenAutomacao
 
 
 def _tela(database_url: str, usuario_id: str) -> None:
@@ -15,6 +15,14 @@ def _tela(database_url: str, usuario_id: str) -> None:
 
     engine = banco.criar_engine_banco(database_url)
     renderizar_personalizacao(banco.criar_fabrica_sessoes(engine), usuario_id)
+
+
+def _tela_tokens(database_url: str, usuario_id: str) -> None:
+    import banco
+    from painel_personalizacao import renderizar_tokens_automacao
+
+    engine = banco.criar_engine_banco(database_url)
+    renderizar_tokens_automacao(banco.criar_fabrica_sessoes(engine), usuario_id)
 
 
 class TestPainelPersonalizacao(unittest.TestCase):
@@ -77,6 +85,37 @@ class TestPainelPersonalizacao(unittest.TestCase):
         tela = self.abrir("nao-existe")
         self.assertEqual([e.value for e in tela.error], ["Acesso não autorizado."])
         self.assertEqual(len(tela.text_input), 0)
+
+
+    def abrir_tokens(self, usuario_id):
+        tela = AppTest.from_function(_tela_tokens, args=(self.url, usuario_id), default_timeout=30)
+        tela.run()
+        self.assertEqual([str(e.value) for e in tela.exception], [])
+        return tela
+
+    def tokens_gravados(self):
+        with banco.abrir_sessao(self.fabrica) as sessao:
+            return sessao.query(TokenAutomacao).all()
+
+    def test_admin_emite_token_visto_uma_vez_e_revoga(self):
+        tela = self.abrir_tokens(self.admin)
+        tela.text_input[0].set_value("n8n revisões")
+        [b for b in tela.button if b.label == "Emitir token"][0].click().run()
+        self.assertEqual([str(e.value) for e in tela.exception], [])
+        self.assertEqual(len(tela.code), 1)
+        self.assertTrue(tela.code[0].value.startswith("pop_"))
+        self.assertEqual(len(self.tokens_gravados()), 1)
+        [b for b in tela.button if b.label == "Já copiei"][0].click().run()
+        self.assertEqual(len(tela.code), 0)
+        [b for b in tela.button if b.label == "Revogar"][0].click().run()
+        self.assertIn("Token revogado.", [x.value for x in tela.success])
+        self.assertIsNotNone(self.tokens_gravados()[0].revogado_em_utc)
+
+    def test_colaborador_nao_ve_nem_emite_tokens(self):
+        tela = self.abrir_tokens(self.colaborador)
+        self.assertEqual([e.value for e in tela.error], ["Acesso não autorizado."])
+        self.assertEqual(len(tela.text_input), 0)
+        self.assertEqual(self.tokens_gravados(), [])
 
 
 if __name__ == "__main__":

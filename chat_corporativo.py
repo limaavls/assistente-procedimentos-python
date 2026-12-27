@@ -21,7 +21,10 @@ from assistente_corporativo import (
 )
 from configuracoes_corporativas import ConfiguracaoCorporativa
 from identidade_corporativa import textos_identidade
-from painel_personalizacao import renderizar_personalizacao
+from painel_personalizacao import (
+    renderizar_personalizacao,
+    renderizar_tokens_automacao,
+)
 from persistencia_configuracoes_corporativas import (
     obter_configuracao,
     obter_logotipo,
@@ -849,6 +852,13 @@ def main():
         with st.sidebar.expander("Personalização"):
 
             renderizar_personalizacao(
+                fabrica,
+                vinculo.usuario_id,
+            )
+
+        with st.sidebar.expander("Automações"):
+
+            renderizar_tokens_automacao(
                 fabrica,
                 vinculo.usuario_id,
             )

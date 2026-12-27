@@ -594,7 +594,7 @@ class RegistroAuditoria(BaseModelo):
                 "evento IN "
                 "('login', 'logout', 'consulta', "
                 "'consulta_sem_evidencia', 'erro_consulta', "
-                "'configuracao_alterada')"
+                "'configuracao_alterada', 'automacao_executada')"
             ),
             name="ck_auditoria_evento",
         ),
@@ -1054,5 +1054,53 @@ class LogotipoEmpresa(BaseModelo):
             "LogotipoEmpresa("
             f"empresa_id={self.empresa_id!r}, "
             f"sha256={self.sha256!r}"
+            ")"
+        )
+
+
+class TokenAutomacao(BaseModelo):
+    """
+    Credencial de uma automação externa (n8n) para uma única empresa.
+
+    Guarda só o SHA-256 do token; o valor em claro aparece uma vez,
+    na emissão. A empresa da chamada vem daqui, nunca do pedido.
+    """
+
+    __tablename__ = "tokens_automacao"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_uuid)
+
+    empresa_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey(
+            "empresas.id",
+            ondelete="CASCADE",
+        ),
+        nullable=False,
+        index=True,
+    )
+
+    nome: Mapped[str] = mapped_column(String(80), nullable=False)
+    hash_sha256: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    escopos: Mapped[str] = mapped_column(String(200), nullable=False)
+
+    criado_em_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=agora_utc,
+    )
+
+    expira_em_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revogado_em_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ultimo_uso_em_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    empresa: Mapped["Empresa"] = relationship()
+
+    def __repr__(self) -> str:
+        return (
+            "TokenAutomacao("
+            f"id={self.id!r}, "
+            f"empresa_id={self.empresa_id!r}, "
+            f"nome={self.nome!r}"
             ")"
         )

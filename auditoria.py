@@ -15,6 +15,7 @@ EVENTOS_VALIDOS = {
     "consulta_sem_evidencia",
     "erro_consulta",
     "configuracao_alterada",
+    "automacao_executada",
 }
 
 
