@@ -1,4 +1,5 @@
 import unittest
+from fnmatch import fnmatch
 from pathlib import Path
 
 
@@ -281,6 +282,35 @@ class TestDockerConfig(
             ".cache_modelos/",
             texto,
         )
+
+    def test_dockerfile_copia_todos_os_requirements_usados(self):
+        dockerfile = (BASE / "Dockerfile").read_text(encoding="utf-8")
+        copiados = [
+            padrao
+            for linha in dockerfile.splitlines()
+            if linha.startswith("COPY requirements")
+            for padrao in linha.split()[1:-1]
+        ]
+        pendentes = ["requirements-demo.txt"]
+        while pendentes:
+            arquivo = pendentes.pop()
+            with self.subTest(arquivo):
+                self.assertTrue(
+                    any(fnmatch(arquivo, padrao) for padrao in copiados)
+                )
+            pendentes += [
+                linha.split()[1]
+                for linha in (BASE / arquivo)
+                .read_text(encoding="utf-8")
+                .splitlines()
+                if linha.startswith("-r ")
+            ]
+
+    def test_dockerignore_exclui_dados_corporativos(self):
+        linhas = (
+            (BASE / ".dockerignore").read_text(encoding="utf-8").splitlines()
+        )
+        self.assertIn(".dados_corporativos/", linhas)
 
 
 if __name__ == "__main__":

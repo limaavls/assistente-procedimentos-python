@@ -7,10 +7,7 @@ ENV HF_HUB_DISABLE_TELEMETRY=1
 
 WORKDIR /app
 
-COPY requirements.txt .
-COPY requirements-semantica.txt .
-COPY requirements-ocr.txt .
-COPY requirements-demo.txt .
+COPY requirements*.txt ./
 
 # Instala PyTorch CPU-only para evitar dependências CUDA
 # desnecessárias em ambiente sem GPU.

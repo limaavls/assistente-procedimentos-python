@@ -26,6 +26,7 @@ ENV/
 # Dados locais gerenciados
 .estado_drive/
 .avaliacoes/
+.dados_corporativos/
 
 # Cache local do modelo.
 # O modelo será baixado novamente dentro da imagem.

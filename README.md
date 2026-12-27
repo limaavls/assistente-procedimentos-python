@@ -2167,7 +2167,7 @@ OK
 
 Esse resultado pertence a uma etapa anterior.
 
-A imagem Docker precisa ser novamente construída e validada para confirmar a compatibilidade com a evolução corporativa atual.
+Em 27/12/2026, a imagem foi reconstruída com o código atual e os 1998 testes passaram dentro do container. A imagem continua executando a versão original (`chat.py`).
 
 ---
 
