@@ -1,5 +1,7 @@
 import re
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -410,8 +412,8 @@ class TestBuscaSemantica(unittest.TestCase):
 
 class TestObterIndice(unittest.TestCase):
     def setUp(self):
-        bs.obter_indice.cache_clear()
-        self.addCleanup(bs.obter_indice.cache_clear)
+        bs._criar_indice.cache_clear()
+        self.addCleanup(bs._criar_indice.cache_clear)
 
     def test_sem_autorizacao_nao_baixa_o_modelo(self):
         with (
@@ -442,7 +444,7 @@ class TestObterIndice(unittest.TestCase):
             [{}, {"permitir_download": True}],
         )
 
-        bs.obter_indice.cache_clear()
+        bs._criar_indice.cache_clear()
         with (
             patch.dict("os.environ", {bs.VARIAVEL_DOWNLOAD: "1"}),
             patch.object(
@@ -452,6 +454,18 @@ class TestObterIndice(unittest.TestCase):
             bs.obter_indice()
 
         carregar.assert_called_once_with()
+
+    def test_pedidos_simultaneos_carregam_um_so_modelo(self):
+        def carregar():
+            time.sleep(0.05)
+            return ModeloSimulado()
+
+        with patch.object(bs, "carregar_modelo", side_effect=carregar) as carregador:
+            with ThreadPoolExecutor(4) as executor:
+                indices = list(executor.map(lambda _: bs.obter_indice(), range(4)))
+
+        carregador.assert_called_once_with()
+        self.assertEqual(len({id(indice) for indice in indices}), 1)
 
 
 if __name__ == "__main__":

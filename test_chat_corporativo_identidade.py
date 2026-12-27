@@ -2,6 +2,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
 from streamlit.testing.v1 import AppTest
@@ -157,6 +158,41 @@ class TestChatIdentidade(unittest.TestCase):
         tela = self.abrir(historico=turnos(2))
         self.assertTrue(tela.toggle[0].value)
         self.assertEqual(len([e for e in tela.expander if e.label.startswith("POP-1")]), 2)
+
+    def test_campo_de_pergunta_continua_na_tela_com_pergunta_pendente(self):
+        # Sem o campo fixo, o Streamlit volta a página para o topo.
+        tela = self.abrir()
+        self.assertFalse(tela.chat_input[0].disabled)
+
+        tela.chat_input[0].set_value("Como pedir férias?").run()
+
+        self.assertEqual([str(e.value) for e in tela.exception], [])
+        self.assertEqual(tela.session_state["corp_pendente"]["pergunta"], "Como pedir férias?")
+        self.assertTrue(tela.chat_input[0].disabled)
+
+        tela.button(key="corp_cancelar").click().run()
+        self.assertFalse(tela.chat_input[0].disabled)
+
+    def test_modelo_e_preparado_uma_vez_ao_escolher_busca_com_significado(self):
+        cc.preparar_busca_semantica.clear()
+        self.addCleanup(cc.preparar_busca_semantica.clear)
+        with patch.object(cc, "obter_indice") as obter:
+            tela = self.abrir()
+            obter.assert_not_called()  # por palavras não usa o modelo
+
+            tela.selectbox(key="corp_modo").set_value(cc.MODO_HIBRIDO).run()
+            tela.run()
+            cc.preparar_busca_semantica().join(5)
+
+        obter.assert_called_once_with()
+
+    def test_falha_ao_preparar_modelo_nao_derruba_o_chat(self):
+        cc.preparar_busca_semantica.clear()
+        self.addCleanup(cc.preparar_busca_semantica.clear)
+        with patch.object(cc, "obter_indice", side_effect=OSError("sem modelo")), \
+                self.assertLogs(cc.LOGGER, "WARNING"):
+            cc.preparar_busca_semantica().join(5)
+
 
 if __name__ == "__main__":
     unittest.main()
