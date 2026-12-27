@@ -614,7 +614,7 @@ def main():
         initial_sidebar_state="expanded",
     )
 
-    if not st.user.is_logged_in:
+    if not st.user.get("is_logged_in", False):
 
         tela_login()
 
