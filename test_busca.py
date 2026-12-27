@@ -181,6 +181,51 @@ class TestBuscaPorPergunta(unittest.TestCase):
             [],
         )
 
+    def test_pergunta_como_inclui_as_etapas_do_documento(self):
+        etapas = (
+            "ETAPAS DO PROCEDIMENTO\n"
+            "1. Conferir o extrato.\n"
+            "2. Preencher o formulário."
+        )
+        texto = f"Ajuste do registro de ponto.\n\n{etapas}\n\nContato: RH."
+        documentos = [
+            (Path("ponto.txt"), texto),
+            (Path("outro.txt"), f"Reserva de sala.\n\n{etapas}"),
+        ]
+
+        resultado = buscar_por_pergunta(
+            documentos,
+            "Como corrigir o registro de ponto?",
+        )
+
+        self.assertEqual(
+            [item[0].name for item in resultado],
+            ["ponto.txt"],
+        )
+        # Etapas primeiro: a busca híbrida corta a lista em quatro trechos.
+        self.assertEqual(
+            [trecho.texto for trecho in resultado[0][2]],
+            [etapas, "Ajuste do registro de ponto."],
+        )
+        trecho = resultado[0][2][0]
+        self.assertEqual(texto[trecho.inicio:trecho.fim], etapas)
+
+    def test_pergunta_sem_como_nao_inclui_as_etapas(self):
+        resultado = buscar_por_pergunta(
+            [
+                (
+                    Path("ponto.txt"),
+                    "Registro de ponto.\n\nETAPAS\n1. Conferir o extrato.",
+                )
+            ],
+            "Qual o prazo do registro de ponto?",
+        )
+
+        self.assertEqual(
+            [trecho.texto for trecho in resultado[0][2]],
+            ["Registro de ponto."],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

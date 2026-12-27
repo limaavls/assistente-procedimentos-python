@@ -15,6 +15,11 @@ PALAVRAS_COMUNS = set(
 )
 
 
+# Título de seção com o passo a passo, com ou sem numeração ("3. Etapas").
+# shortcut: só reconhece estes títulos; ampliar se outros modelos de POP usarem nomes diferentes.
+TITULO_ETAPAS = re.compile(r"\s*(?:\d+[.)]?\s*)?(?:etapas|passos|passo a passo)\b")
+
+
 def extrair_palavras(texto: str) -> set[str]:
     """Separa palavras, normaliza e elimina repetições e termos comuns."""
     palavras = re.findall(r"\b\w+\b", normalizar(texto))
@@ -28,7 +33,7 @@ def extrair_palavras(texto: str) -> set[str]:
 
 
 def _trechos_com_posicao(
-    texto: str, palavras: set[str]
+    texto: str, palavras: set[str], incluir_etapas: bool = False
 ) -> list[TrechoCandidato]:
     """Recorta parágrafos e guarda a posição de cada um no texto original."""
     corpo = texto.strip()
@@ -40,13 +45,17 @@ def _trechos_com_posicao(
     paragrafos = re.split(r"\n\s*\n", corpo)
     cursor = 0
     trechos: list[TrechoCandidato] = []
+    etapas: list[TrechoCandidato] = []
 
     for paragrafo in paragrafos:
         posicao = corpo.find(paragrafo, cursor)
         if posicao >= 0:
             cursor = posicao + len(paragrafo)
 
-        if not (palavras & extrair_palavras(paragrafo)):
+        eh_etapas = incluir_etapas and bool(
+            TITULO_ETAPAS.match(normalizar(paragrafo))
+        )
+        if not eh_etapas and not (palavras & extrair_palavras(paragrafo)):
             continue
 
         limpo = paragrafo.strip()
@@ -63,11 +72,12 @@ def _trechos_com_posicao(
                 inicio = candidato
                 fim = termino
 
-        trechos.append(
+        (etapas if eh_etapas else trechos).append(
             TrechoCandidato(texto=limpo, inicio=inicio, fim=fim)
         )
 
-    return trechos
+    # Etapas primeiro: a busca híbrida limita os trechos por documento.
+    return etapas + trechos
 
 
 def buscar_por_pergunta(
@@ -80,6 +90,9 @@ def buscar_por_pergunta(
     if not palavras:
         return []
 
+    # "Como fazer X?" pede o passo a passo, que nem sempre repete o assunto.
+    pede_etapas = "como" in re.findall(r"\b\w+\b", normalizar(pergunta))
+
     classificados: list[
         tuple[int, Path, str, list[TrechoCandidato]]
     ] = []
@@ -90,7 +103,7 @@ def buscar_por_pergunta(
         if pontos == 0:
             continue
 
-        trechos = _trechos_com_posicao(texto, palavras)
+        trechos = _trechos_com_posicao(texto, palavras, pede_etapas)
         classificados.append((pontos, arquivo, texto, trechos))
 
     # Mais palavras em comum primeiro; nome do arquivo desempata.

@@ -408,5 +408,51 @@ class TestBuscaSemantica(unittest.TestCase):
                 )
 
 
+class TestObterIndice(unittest.TestCase):
+    def setUp(self):
+        bs.obter_indice.cache_clear()
+        self.addCleanup(bs.obter_indice.cache_clear)
+
+    def test_sem_autorizacao_nao_baixa_o_modelo(self):
+        with (
+            patch.dict("os.environ"),
+            patch.object(
+                bs, "carregar_modelo", side_effect=OSError("sem modelo")
+            ) as carregar,
+        ):
+            bs.os.environ.pop(bs.VARIAVEL_DOWNLOAD, None)
+            with self.assertRaises(OSError):
+                bs.obter_indice()
+
+        carregar.assert_called_once_with()
+
+    def test_com_autorizacao_baixa_somente_se_faltar(self):
+        modelo = ModeloSimulado()
+
+        with (
+            patch.dict("os.environ", {bs.VARIAVEL_DOWNLOAD: "1"}),
+            patch.object(
+                bs, "carregar_modelo", side_effect=[OSError("sem modelo"), modelo]
+            ) as carregar,
+        ):
+            self.assertIs(bs.obter_indice().modelo, modelo)
+
+        self.assertEqual(
+            [chamada.kwargs for chamada in carregar.call_args_list],
+            [{}, {"permitir_download": True}],
+        )
+
+        bs.obter_indice.cache_clear()
+        with (
+            patch.dict("os.environ", {bs.VARIAVEL_DOWNLOAD: "1"}),
+            patch.object(
+                bs, "carregar_modelo", return_value=modelo
+            ) as carregar,
+        ):
+            bs.obter_indice()
+
+        carregar.assert_called_once_with()
+
+
 if __name__ == "__main__":
     unittest.main()
