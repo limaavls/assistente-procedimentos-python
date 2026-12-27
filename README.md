@@ -2219,6 +2219,8 @@ GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 Os valores reais são configurados no ambiente de deploy.
 
+`chat.py` aceita até 50 consultas à IA por dia, somando todos os visitantes (`LIMITE_DIARIO` em `limite_uso.py`). A contagem fica em memória e zera quando o app reinicia; por isso, mantenha também um limite de gasto na chave, no Google.
+
 A versão pública não deve receber documentos corporativos reais ou credenciais administrativas.
 
 ---
