@@ -321,27 +321,70 @@ class TestBuscaSemantica(unittest.TestCase):
             )
         )
 
-    def test_rejeita_excesso_sem_truncar(self):
-        with patch.object(
-            bs,
-            "MAX_TRECHOS",
-            1,
-        ):
-            with self.assertRaises(
-                ValueError
-            ):
-                self.indice.buscar(
-                    self.docs,
-                    "material",
-                )
+    def _trechos_codificados(self):
+        return [
+            texto
+            for chamada in self.modelo.chamadas
+            for texto in chamada
+            if texto.startswith("passage: ")
+        ]
 
-        with self.assertRaises(
-            ValueError
-        ):
-            self.indice.buscar(
-                self.docs,
-                "jornada " * 600,
+    def test_base_com_mais_de_500_trechos_funciona(self):
+        documentos = [
+            (Path(f"doc{numero}.txt"), f"material {numero}")
+            for numero in range(600)
+        ]
+        documentos.append((Path("ponto.txt"), "Correção de frequência."))
+
+        resultado = self.indice.buscar(documentos, "jornada")
+
+        self.assertEqual(resultado[0][0], Path("ponto.txt"))
+
+    def test_alternar_empresas_nao_recodifica_nem_mistura(self):
+        outra = [(Path("outra.txt"), "Regra de frequência da outra.")]
+
+        for documentos in (self.docs, outra, self.docs, outra):
+            resultado = self.indice.buscar(documentos, "jornada")
+            self.assertLessEqual(
+                {item[0] for item in resultado},
+                {caminho for caminho, _ in documentos},
             )
+
+        self.assertEqual(len(self._trechos_codificados()), 3)
+
+    def test_alterar_um_documento_recodifica_so_ele(self):
+        self.indice.buscar(self.docs, "jornada")
+        self.modelo.chamadas.clear()
+
+        self.indice.buscar(
+            [self.docs[0], (Path("ponto.txt"), "Nova regra.")],
+            "jornada",
+        )
+
+        self.assertEqual(
+            self._trechos_codificados(),
+            ["passage: Nova regra."],
+        )
+
+    def test_cache_descarta_o_mais_antigo_ao_passar_do_limite(self):
+        antigo = [(Path("antigo.txt"), "Texto antigo.")]
+
+        with patch.object(bs, "MAX_TRECHOS_CACHE", 2):
+            self.indice.buscar(antigo, "jornada")
+            self.indice.buscar(self.docs, "jornada")
+            self.modelo.chamadas.clear()
+            self.indice.buscar(self.docs, "jornada")
+            self.assertEqual(self._trechos_codificados(), [])
+            self.indice.buscar(antigo, "jornada")
+
+        self.assertEqual(
+            self._trechos_codificados(),
+            ["passage: Texto antigo."],
+        )
+
+    def test_rejeita_pergunta_longa_sem_truncar(self):
+        with self.assertRaises(ValueError):
+            self.indice.buscar(self.docs, "jornada " * 600)
 
     def test_rejeita_vetor_invalido(self):
         with patch.object(
