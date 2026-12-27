@@ -1,52 +1,63 @@
 # Assistente de Procedimentos Administrativos
 
-Assistente inteligente desenvolvido em Python para consulta de procedimentos internos, recuperação de informações em documentos, geração de respostas fundamentadas e gerenciamento corporativo de conhecimento.
+**Pergunte em português e receba a resposta com o trecho do documento que a comprova.**
 
-O projeto combina inteligência artificial, processamento de documentos, busca híbrida, governança documental, autenticação, auditoria, monitoramento de utilização, indicadores financeiros e análise de desempenho.
+[**Abrir a demonstração**](https://assistente-procedimentos-victor.streamlit.app/) · documentos fictícios, sem cadastro
 
-Desenvolvido como projeto de aprendizado, portfólio profissional e evolução de uma solução corporativa de consulta a procedimentos internos.
+![Pergunta sobre o prazo de ajuste do ponto, respondida com a fonte e o trecho do documento](docs/demo-resposta.jpg)
 
-> Projeto em desenvolvimento. Utilize documentos fictícios ou previamente autorizados. A versão corporativa ainda não está homologada para produção.
+## O problema
+
+Em muitas empresas, a regra existe, mas está perdida em algum PDF. As pessoas perguntam ao colega, e cada um responde de um jeito. Uma IA comum responde rápido, mas pode inventar um prazo.
+
+## A solução
+
+1. **Busca** os trechos dos documentos que tratam da pergunta: por palavras, por significado ou pelas duas formas juntas.
+2. **Envia** só esses trechos ao Gemini, e só depois que a pessoa autoriza.
+3. **Confere** cada citação. Se o texto citado não existe no trecho original, a resposta é rejeitada.
+4. **Admite** quando não sabe: "Não encontrei essa informação nos trechos consultados."
+
+A conferência garante que o trecho citado existe, não que a interpretação da IA esteja certa. Por isso, a tela sempre pede revisão humana.
+
+## Experimente
+
+A demonstração pode levar um ou dois minutos para abrir se estiver parada. Faça a pergunta, marque a autorização e clique em "Gerar resposta com IA". Sugestões:
+
+- "Como corrigir o registro de ponto?"
+- "Qual o prazo para solicitar o ajuste do ponto?"
+- "Qual o valor do vale-refeição?" (não está nos documentos)
+
+## O que há no projeto
+
+| | Versão original | Versão corporativa |
+| --- | --- | --- |
+| Onde roda | Demonstração pública | Somente em ambiente local |
+| Para quê | Consultar documentos com respostas verificáveis | Usar o mesmo assistente em várias empresas |
+| Destaques | Importação de PDF, DOCX e imagens com OCR | Login Google, acesso por área, versões e vigência dos documentos, auditoria e custos da IA |
+
+- **Mais de 2.000 testes automatizados**, executados a cada envio pelo GitHub Actions, sem chamadas reais à IA.
+- **Tecnologias:** Python, Streamlit, SQLAlchemy, PostgreSQL/Supabase, Gemini, Sentence Transformers e Docker.
+
+> Projeto de estudo e portfólio, em desenvolvimento. A versão corporativa ainda não está pronta para dados reais; veja o que falta em [Limitações e requisitos para produção](#limitações-e-requisitos-para-produção).
+
+## Rodar no seu computador
+
+Requer Python 3.12 ou superior:
+
+```bash
+git clone https://github.com/limaavls/assistente-procedimentos-python.git
+cd assistente-procedimentos-python
+python -m pip install -r requirements.txt
+python -m streamlit run chat.py
+```
+
+Para gerar respostas, crie um arquivo `.env` com a sua `GEMINI_API_KEY`. Mais detalhes em [Instalação](#instalação) e [Configuração do ambiente](#configuração-do-ambiente).
+
+**Autor:** Victor Lima Silva · [GitHub](https://github.com/limaavls)
 
 ---
 
-## Demonstração online
-
-A versão pública do assistente está disponível em:
-
-https://assistente-procedimentos-victor.streamlit.app/
-
-A demonstração utiliza Streamlit Community Cloud e executa o arquivo `chat.py`.
-
-Repositório:
-
-https://github.com/limaavls/assistente-procedimentos-python
-
-A demonstração pública representa a versão original do assistente. Os recursos administrativos corporativos são desenvolvidos e validados separadamente em ambiente local.
-
----
-
-## Objetivo
-
-Aplicar programação, inteligência artificial e automação a uma necessidade da rotina administrativa: localizar informações confiáveis em documentos e procedimentos internos.
-
-O sistema foi desenvolvido para:
-
-- Centralizar conhecimentos administrativos.
-- Facilitar consultas a procedimentos internos.
-- Reduzir o tempo de localização de informações.
-- Recuperar trechos relevantes de documentos.
-- Gerar respostas fundamentadas em evidências.
-- Organizar documentos e suas versões.
-- Controlar o acesso por empresa, usuário e área.
-- Registrar eventos de utilização.
-- Monitorar o consumo de inteligência artificial.
-- Estimar custos operacionais.
-- Acompanhar indicadores de desempenho.
-- Exportar relatórios administrativos.
-- Preparar uma arquitetura para futuras automações.
-
-A aplicação não substitui a análise humana, não aprova solicitações e não garante que todas as interpretações produzidas pela inteligência artificial estejam corretas.
+O restante deste documento é a referência técnica. Atalhos: [arquitetura](#arquitetura-geral) · [citações verificáveis](#citações-verificáveis) · [estratégias de busca](#estratégias-de-busca) · [avaliação](#avaliação-automática) · [testes](#testes-automatizados) · [próximas etapas](#próximas-etapas)
 
 ---
 
