@@ -1,0 +1,25 @@
+DOCUMENTO FICTÍCIO — DEMONSTRAÇÃO COMERCIAL
+Empresa de demonstração: Panda Solutions
+
+POP-ALM-001 — Recebimento de materiais
+Área: Almoxarifado
+
+1. Objetivo
+Padronizar a conferência e o registro de materiais entregues por fornecedores.
+
+2. Conferência na entrega
+2.1 Confira a nota fiscal com o pedido de compra: fornecedor, itens, quantidades e valores.
+2.2 Verifique se as embalagens estão íntegras. Embalagem violada ou molhada deve ser fotografada antes da abertura.
+2.3 Conte os volumes na presença do entregador.
+
+3. Divergências
+3.1 Quantidade menor que a da nota: registre a falta no verso do canhoto e avise o setor de Compras no mesmo dia.
+3.2 Item danificado: recuse o item, anote o motivo no canhoto e mantenha a foto anexada ao registro.
+3.3 Item não pedido: não receba. Oriente o entregador a devolvê-lo ao fornecedor.
+
+4. Registro
+4.1 Lance a entrada no sistema de estoque em até 24 horas após o recebimento.
+4.2 Arquive a nota fiscal digitalizada na pasta do mês.
+
+5. Armazenamento
+Materiais químicos ficam no armário identificado com etiqueta amarela. Demais materiais seguem a ordem de endereçamento das prateleiras.

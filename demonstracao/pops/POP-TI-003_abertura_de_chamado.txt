@@ -1,0 +1,24 @@
+DOCUMENTO FICTÍCIO — DEMONSTRAÇÃO COMERCIAL
+Empresa de demonstração: Panda Solutions
+
+POP-TI-003 — Abertura de chamado de suporte técnico
+Área: Tecnologia da Informação
+
+1. Objetivo
+Orientar a abertura de chamados e definir os prazos de atendimento.
+
+2. Como abrir
+2.1 Abra o chamado pelo portal de suporte informando: nome, setor, ramal, descrição do problema e, quando possível, um print da tela.
+2.2 Um chamado por problema. Não reutilize chamados encerrados.
+
+3. Prioridades e prazos de primeiro atendimento
+3.1 Crítica (sistema parado para todo o setor): até 1 hora.
+3.2 Alta (um usuário sem conseguir trabalhar): até 4 horas.
+3.3 Média (lentidão ou falha com alternativa): até 1 dia útil.
+3.4 Baixa (dúvidas e solicitações de instalação): até 3 dias úteis.
+
+4. Recuperação de acesso
+Para recuperar o acesso ao computador ou aos sistemas, use a opção de recuperação de acesso no portal de suporte. A equipe de TI confirma a identidade do solicitante pelo ramal cadastrado.
+
+5. Encerramento
+O chamado é encerrado após a confirmação do solicitante ou após 2 dias úteis sem resposta.
