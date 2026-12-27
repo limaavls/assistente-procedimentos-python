@@ -35,6 +35,7 @@ class TestApiAutomacoes(unittest.TestCase):
                                                          escopos={ac.ESCOPO_REVISOES})
         api.app.dependency_overrides[api.obter_fabrica] = lambda: self.fabrica
         api.app.dependency_overrides[api.hoje_local] = lambda: date(2026, 12, 27)
+        api.limitador = api.LimitadorChamadas(api.LIMITE_CHAMADAS, api.JANELA_SEGUNDOS)
         self.cliente = TestClient(api.app)
 
     def tearDown(self):
@@ -76,6 +77,27 @@ class TestApiAutomacoes(unittest.TestCase):
         resposta = self.cliente.post("/automacoes/revisoes-vencidas",
                                      headers={"Authorization": f"Bearer {self.tokens['a']}"})
         self.assertEqual(resposta.status_code, 405)
+
+    def test_limite_de_chamadas_por_token(self):
+        relogio = [0.0]
+        api.limitador = api.LimitadorChamadas(2, 60.0, relogio=lambda: relogio[0])
+        cabecalho = f"Bearer {self.tokens['a']}"
+        self.assertEqual([self.pedir(cabecalho).status_code for _ in range(3)], [200, 200, 429])
+        resposta = self.pedir(cabecalho)
+        self.assertEqual(resposta.headers.get("retry-after"), "60")
+        # Outro token tem a própria cota.
+        self.assertEqual(self.pedir(f"Bearer {self.tokens['b']}").status_code, 200)
+        # Passada a janela, volta a responder.
+        relogio[0] = 61.0
+        self.assertEqual(self.pedir(cabecalho).status_code, 200)
+
+    def test_chamada_limitada_nao_grava_auditoria(self):
+        api.limitador = api.LimitadorChamadas(1, 60.0, relogio=lambda: 0.0)
+        cabecalho = f"Bearer {self.tokens['a']}"
+        self.pedir(cabecalho)
+        self.pedir(cabecalho)
+        with banco.abrir_sessao(self.fabrica) as s:
+            self.assertEqual(s.query(RegistroAuditoria).count(), 1)
 
 
 if __name__ == "__main__":

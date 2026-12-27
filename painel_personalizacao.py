@@ -8,6 +8,9 @@ de persistência, que confere perfil e empresa do usuário a cada gravação.
 
 import streamlit as st
 
+from datetime import timedelta
+
+import automacoes_corporativas as ac
 import banco
 from configuracoes_corporativas import ConfiguracaoCorporativa, ErroConfiguracaoCorporativa
 from controle_acesso import ErroAcesso
@@ -109,3 +112,77 @@ def renderizar_personalizacao(fabrica, usuario_id: str) -> None:
                 lambda s: salvar_configuracao(s, usuario_id=usuario_id, configuracao=nova),
                 "Identidade salva.",
             )
+
+
+VALIDADES_TOKEN = {"30 dias": 30, "90 dias": 90, "180 dias": 180, "365 dias": 365}
+ROTULOS_ESCOPOS = {ac.ESCOPO_REVISOES: "Ler revisões vencidas", ac.ESCOPO_RASCUNHOS: "Criar rascunhos"}
+
+
+def renderizar_tokens_automacao(fabrica, usuario_id: str) -> None:
+    """Emissão e revogação de tokens do n8n. A autorização é revalidada no serviço."""
+    prefixo = f"tok_{usuario_id}_"
+    chave_novo = prefixo + "novo"
+    st.subheader("Tokens de automação (n8n)")
+
+    novo = st.session_state.get(chave_novo)
+    if novo:
+        st.warning("Copie o token agora: ele não será mostrado de novo.")
+        st.code(novo, language=None)
+        if st.button("Já copiei", key=prefixo + "copiei"):
+            del st.session_state[chave_novo]
+            st.rerun()
+
+    try:
+        with banco.abrir_sessao(fabrica) as sessao:
+            tokens = ac.listar_tokens(sessao, usuario_id=usuario_id)
+    except ErroAcesso as erro:
+        st.error(str(erro))
+        return
+
+    if tokens:
+        st.dataframe(
+            [
+                {
+                    "Nome": t["nome"],
+                    "Permissões": ", ".join(ROTULOS_ESCOPOS.get(e, e) for e in t["escopos"]),
+                    "Expira (UTC)": t["expira_em_utc"].strftime("%d/%m/%Y"),
+                    "Último uso (UTC)": t["ultimo_uso_em_utc"].strftime("%d/%m/%Y %H:%M") if t["ultimo_uso_em_utc"] else "-",
+                    "Ativo": "Sim" if t["ativo"] else "Não",
+                }
+                for t in tokens
+            ],
+            hide_index=True,
+        )
+        ativos = {f"{t['nome']} (expira {t['expira_em_utc']:%d/%m/%Y})": t["id"] for t in tokens if t["ativo"]}
+        if ativos:
+            escolha = st.selectbox("Revogar token", list(ativos), key=prefixo + "revogar_escolha")
+            if st.button("Revogar", key=prefixo + "revogar"):
+                _executar(
+                    fabrica,
+                    lambda s: ac.revogar_token(s, usuario_id=usuario_id, token_id=ativos[escolha]),
+                    "Token revogado.",
+                )
+    else:
+        st.caption("Nenhum token emitido.")
+
+    with st.form(prefixo + "form"):
+        nome = st.text_input("Nome do token", placeholder="n8n - revisões vencidas")
+        escopos = st.multiselect(
+            "Permissões", list(ROTULOS_ESCOPOS), default=[ac.ESCOPO_REVISOES],
+            format_func=ROTULOS_ESCOPOS.get,
+        )
+        validade = st.selectbox("Validade", list(VALIDADES_TOKEN), index=1)
+        emitir = st.form_submit_button("Emitir token")
+
+    if emitir:
+        try:
+            with banco.abrir_sessao(fabrica) as sessao:
+                _, valor = ac.emitir_token(
+                    sessao, usuario_id=usuario_id, nome=nome, escopos=set(escopos),
+                    validade=timedelta(days=VALIDADES_TOKEN[validade]),
+                )
+        except (ErroAcesso, ValueError) as erro:
+            st.error(str(erro))
+        else:
+            st.session_state[chave_novo] = valor
+            st.rerun()

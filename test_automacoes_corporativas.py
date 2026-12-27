@@ -129,6 +129,18 @@ class TestAutomacoes(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         ac.emitir_token(s, usuario_id=self.ids["administrador_a"], nome="n8n", **dados)
 
+    def test_listar_tokens_so_da_propria_empresa_e_sem_segredos(self):
+        token_id, token = self.emitir("a")
+        self.emitir("b")
+        with banco.abrir_sessao(self.fabrica) as s:
+            ac.revogar_token(s, usuario_id=self.ids["administrador_a"], token_id=token_id)
+            lista = ac.listar_tokens(s, usuario_id=self.ids["administrador_a"])
+            self.assertEqual([(t["id"], t["ativo"]) for t in lista], [(token_id, False)])
+            self.assertNotIn(token, str(lista))
+            self.assertNotIn("hash", str(lista))
+            with self.assertRaises(ca.ErroAcesso):
+                ac.listar_tokens(s, usuario_id=self.ids["colaborador_a"])
+
 
 if __name__ == "__main__":
     unittest.main()

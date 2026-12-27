@@ -1908,7 +1908,9 @@ Devolve código, título, versão, data prevista e responsável das versões vig
 python -m uvicorn api_automacoes:app --host 127.0.0.1 --port 8600
 ```
 
-Limitações: ainda não há limite de chamadas por token, tela para emitir tokens nem o endpoint de rascunhos; a API não deve ser exposta publicamente sem HTTPS e esses controles.
+Cada token pode fazer até 30 chamadas por minuto; acima disso a API responde 429 com `Retry-After`, antes de consultar o banco. O administrador emite e revoga tokens na seção **Automações** da barra lateral do chat corporativo; o token aparece uma única vez.
+
+Limitações: o limite de chamadas fica na memória de um único processo (com vários workers, precisa de um contador compartilhado); o endpoint de rascunhos ainda não existe; a migração 003 não foi aplicada no Supabase; a API não deve ser exposta publicamente sem HTTPS.
 
 ---
 

@@ -151,3 +151,25 @@ def listar_revisoes_vencidas(sessao: Session, *, token: str, hoje: date) -> list
         detalhes=f"{registro.nome}: revisões vencidas, {len(itens)} item(ns)",
     )
     return itens
+
+
+def listar_tokens(sessao: Session, *, usuario_id: str) -> list[dict]:
+    """Tokens da empresa do administrador, sem hash nem valor."""
+    usuario = _administrador(sessao, usuario_id)
+    agora = _agora()
+    registros = sessao.scalars(
+        select(TokenAutomacao)
+        .where(TokenAutomacao.empresa_id == usuario.empresa_id)
+        .order_by(TokenAutomacao.criado_em_utc.desc())
+    ).all()
+    return [
+        {
+            "id": r.id,
+            "nome": r.nome,
+            "escopos": r.escopos.split(","),
+            "expira_em_utc": _utc(r.expira_em_utc),
+            "ultimo_uso_em_utc": _utc(r.ultimo_uso_em_utc) if r.ultimo_uso_em_utc else None,
+            "ativo": r.revogado_em_utc is None and _utc(r.expira_em_utc) > agora,
+        }
+        for r in registros
+    ]
