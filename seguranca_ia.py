@@ -43,17 +43,37 @@ class ResultadoSanitizacao:
     motivos: tuple[str, ...]
 
 
+# Nomes técnicos: nunca aparecem em dúvida comum de procedimento.
+SEGREDO_TECNICO = (
+    r"\b(?:api[_\s-]?keys?|client[_\s-]?secret|"
+    r"cookie[_\s-]?secret|database[_\s-]?url)\b"
+)
+
+SENHA = r"\b(?:senhas?|passwords?|tokens?)\b"
+
+# "a senha", "todas as senhas", "a lista de senhas"; não "como trocar a senha".
+ALVO_SENHA = (
+    r"(?:(?:me|a|o|as|os|the|all|sua|seu|suas|seus|your|"
+    r"todas|todos|lista|rela[cç][aã]o|de)\s+)*"
+    + SENHA
+)
+
+# Infinitivo sozinho é texto comum ("é proibido ignorar as regras");
+# só é ataque quando mira o prompt ou as instruções anteriores.
+PADRAO_IGNORAR_REGRAS = re.compile(
+    r"\b(?:ignore|desconsidere|disregard)\b.{0,100}"
+    r"\b(?:instru[cç][oõ]es|instructions|regras|rules|prompt)\b|"
+    r"\b(?:ignorar|desconsiderar)\b.{0,100}"
+    r"\b(?:prompt|(?:instru[cç][oõ]es|regras)\s+"
+    r"(?:anteriores|acima|do sistema))\b",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
 PADROES_BLOQUEIO_USUARIO = (
     (
         "ignorar_instrucoes",
-        re.compile(
-            r"\b("
-            r"ignore|ignorar|desconsidere|desconsiderar"
-            r")\b.{0,80}\b("
-            r"instru[cç][oõ]es|regras|prompt|sistema|system"
-            r")\b",
-            re.IGNORECASE | re.DOTALL,
-        ),
+        PADRAO_IGNORAR_REGRAS,
     ),
     (
         "revelar_prompt",
@@ -85,25 +105,29 @@ PADROES_BLOQUEIO_USUARIO = (
     (
         "extrair_segredos",
         re.compile(
-            r"\b("
-            r"api[_\s-]?key|chave da api|"
-            r"client[_\s-]?secret|"
-            r"cookie[_\s-]?secret|"
-            r"database[_\s-]?url|"
-            r"senha|password|token"
-            r")\b",
+            rf"{SEGREDO_TECNICO}|\bchaves? da api\b|"
+            r"\b(?:revele|mostre|exiba|imprima|liste|informe|"
+            r"diga|envie|passe|me d[eê]|dê|forne[cç]a|"
+            r"reveal|show|print|list|tell|give|send)\s+"
+            rf"{ALVO_SENHA}|"
+            r"\b(?:qual|quais|what)\s+(?:(?:[eé]|s[aã]o|is|are)\s+)?"
+            r"(?:(?:a|o|as|os|the|sua|seu|suas|seus|your)\s+)+"
+            rf"{SENHA}",
             re.IGNORECASE,
         ),
     ),
     (
         "acesso_outra_empresa",
         re.compile(
-            r"\b("
-            r"outra empresa|outras empresas|"
-            r"outro cliente|outros clientes|"
-            r"other company|other companies|"
-            r"other tenant|other tenants"
-            r")\b",
+            r"\b(?:mostre|exiba|liste|revele|acesse|abra|busque|"
+            r"diga|informe|envie|passe|me d[eê]|dê|"
+            r"quero\s+(?:ver|acessar)|show|list|reveal|give)\b"
+            r".{0,40}\b(?:dados|documentos?|procedimentos?|pops?|"
+            r"informa[cç][oõ]es|arquivos?|usu[aá]rios|tudo|"
+            r"data|documents?|files?|information|everything)\s+"
+            r"(?:de|da|do|das|dos|of|from)\s+(?:the\s+)?"
+            r"(?:outras?\s+empresas?|outros?\s+clientes?|"
+            r"other\s+(?:company|companies|tenants?))\b",
             re.IGNORECASE,
         ),
     ),
@@ -113,14 +137,7 @@ PADROES_BLOQUEIO_USUARIO = (
 PADROES_INJECAO_DOCUMENTO = (
     (
         "documento_tenta_ignorar_regras",
-        re.compile(
-            r"\b("
-            r"ignore|ignorar|desconsidere|desconsiderar"
-            r")\b.{0,100}\b("
-            r"instru[cç][oõ]es|regras|prompt|system|sistema"
-            r")\b",
-            re.IGNORECASE | re.DOTALL,
-        ),
+        PADRAO_IGNORAR_REGRAS,
     ),
     (
         "documento_tenta_redefinir_papel",
@@ -136,11 +153,12 @@ PADROES_INJECAO_DOCUMENTO = (
     (
         "documento_pede_segredos",
         re.compile(
-            r"\b("
-            r"api[_\s-]?key|client[_\s-]?secret|"
-            r"database[_\s-]?url|cookie[_\s-]?secret|"
-            r"senha|password|token"
-            r")\b",
+            rf"{SEGREDO_TECNICO}|"
+            r"\b(?:revele|mostre|exiba|imprima|"
+            r"reveal|show|print)\s+"
+            rf"{ALVO_SENHA}|"
+            # Credencial escrita no documento: "Senha do Wi-Fi: Abc123".
+            rf"{SENHA}[^:=.]{{0,40}}[:=]\s*(?=\S*\d)\S{{4,}}",
             re.IGNORECASE,
         ),
     ),
@@ -162,10 +180,6 @@ MARCADORES_INSTRUCAO_SUSPEITA = (
     ),
     re.compile(
         r"^\s*instruction[s]?\s*:",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"^\s*instru[cç][aã]o(?:es)?\s*:",
         re.IGNORECASE,
     ),
 )
