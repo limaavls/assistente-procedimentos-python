@@ -10,3 +10,4 @@ pillow>=10
 -r requirements-semantica.txt
 -r requirements-ocr.txt
 -r requirements-db.txt
+-r requirements-api.txt

@@ -1885,6 +1885,33 @@ Perguntas sugeridas: "Com quantos dias de antecedência devo pedir férias?", "Q
 
 ---
 
+# Automações (etapa 10)
+
+O n8n nunca acessa o banco: ele chama uma API própria, com um token por empresa. O desenho completo está no documento da etapa 10.
+
+| Módulo | Responsabilidade |
+| --- | --- |
+| `automacoes_corporativas.py` | Emissão, revogação e validação de tokens (só o SHA-256 é guardado; escopo e validade de até 365 dias) e a consulta de revisões vencidas. |
+| `api_automacoes.py` | API FastAPI que traduz HTTP para o serviço. Sem `/docs` nem `/openapi.json`. |
+| `migrations/003_tokens_automacao.sql` | Tabela `tokens_automacao` e evento `automacao_executada`. Escrita, **não aplicada** no Supabase. |
+
+Endpoint disponível:
+
+```text
+GET /automacoes/revisoes-vencidas
+Authorization: Bearer pop_...
+```
+
+Devolve código, título, versão, data prevista e responsável das versões vigentes da empresa do token com revisão vencida; nunca o texto do documento. Qualquer recusa responde 401 com a mesma mensagem. Cada chamada aceita gera o evento `automacao_executada` na auditoria.
+
+```powershell
+python -m uvicorn api_automacoes:app --host 127.0.0.1 --port 8600
+```
+
+Limitações: ainda não há limite de chamadas por token, tela para emitir tokens nem o endpoint de rascunhos; a API não deve ser exposta publicamente sem HTTPS e esses controles.
+
+---
+
 # Google Drive
 
 A versão original possui integração com uma pasta previamente aprovada no Google Drive.
