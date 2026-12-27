@@ -570,7 +570,7 @@ Configuração da base original de demonstração:
 | Execução | CPU local |
 | Recortes | Até 300 tokens |
 | Sobreposição | 50 tokens |
-| Base de demonstração | Até 500 trechos |
+| Tamanho da base | Sem limite fixo; até 5.000 trechos reaproveitados em memória |
 | Documentos finais | Até 3 |
 | Trechos por documento | Até 2 |
 

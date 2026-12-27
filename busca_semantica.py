@@ -9,7 +9,9 @@ from citacoes import TrechoCandidato
 
 MODELO = "intfloat/multilingual-e5-small"
 CACHE = Path(__file__).resolve().parent / ".cache_modelos"
-MAX_TRECHOS = 500
+# Vetores mantidos em memória (cerca de 12 KB por trecho). Não limita a base:
+# os textos da consulta atual ficam sempre, mesmo acima deste valor.
+MAX_TRECHOS_CACHE = 5000
 
 
 def carregar_modelo(permitir_download: bool = False):
@@ -143,9 +145,10 @@ def dividir_texto(
 class IndiceSemantico:
     def __init__(self, modelo):
         self.modelo = modelo
-        self.base = None
-        self.itens = []
-        self.vetores = []
+        # texto -> [((trecho, inicio, fim), vetor), ...], do uso mais
+        # antigo para o mais recente. Só acelera: a busca percorre
+        # apenas os documentos recebidos, nunca o cache inteiro.
+        self.cache = {}
         self.trava = RLock()
 
     def codificar(self, textos):
@@ -232,6 +235,60 @@ class IndiceSemantico:
                 pergunta,
             )
 
+    def _indexar(self, textos):
+        """
+        Codifica somente os textos ainda não conhecidos.
+
+        A chave é o próprio texto: um documento alterado é
+        recodificado, e trocar de empresa ou de área não
+        descarta os vetores já calculados.
+        """
+        novos = {
+            texto: dividir_texto(
+                texto,
+                self.modelo.tokenizer,
+            )
+            for texto in textos
+            if texto not in self.cache
+        }
+
+        trechos = [
+            "passage: " + parte[0]
+            for partes in novos.values()
+            for parte in partes
+        ]
+
+        vetores = iter(
+            self.codificar(trechos)
+            if trechos
+            else []
+        )
+
+        for texto, partes in novos.items():
+            self.cache[texto] = [
+                (parte, next(vetores))
+                for parte in partes
+            ]
+
+        # Marca os textos atuais como os mais recentes.
+        for texto in textos:
+            self.cache[texto] = self.cache.pop(texto)
+
+        total = sum(
+            len(partes)
+            for partes in self.cache.values()
+        )
+        atuais = set(textos)
+
+        for texto in list(self.cache):
+            if (
+                total <= MAX_TRECHOS_CACHE
+                or texto in atuais
+            ):
+                break
+
+            total -= len(self.cache.pop(texto))
+
     def _buscar(
         self,
         documentos,
@@ -258,61 +315,34 @@ class IndiceSemantico:
             )
         )
 
-        # Recalcula os embeddings dos documentos somente
-        # quando a base muda.
-        if base != self.base:
-            itens = []
+        self._indexar(
+            [texto for _, texto in base]
+        )
 
-            for caminho, texto in base:
-                partes = dividir_texto(
-                    texto,
-                    self.modelo.tokenizer,
-                )
+        itens = []
+        vetores = []
 
-                for numero, (
-                    trecho,
-                    inicio,
-                    fim,
-                ) in enumerate(
-                    partes,
-                    start=1,
-                ):
-                    itens.append(
-                        (
-                            Path(caminho),
-                            texto,
-                            numero,
-                            trecho,
-                            inicio,
-                            fim,
-                        )
+        for caminho, texto in base:
+            for numero, (
+                (trecho, inicio, fim),
+                vetor,
+            ) in enumerate(
+                self.cache[texto],
+                start=1,
+            ):
+                itens.append(
+                    (
+                        Path(caminho),
+                        texto,
+                        numero,
+                        trecho,
+                        inicio,
+                        fim,
                     )
-
-                    if (
-                        len(itens)
-                        > MAX_TRECHOS
-                    ):
-                        raise ValueError(
-                            "A base excedeu 500 trechos. "
-                            "Reduza os documentos desta demonstração."
-                        )
-
-            vetores = (
-                self.codificar(
-                    [
-                        "passage: " + item[3]
-                        for item in itens
-                    ]
                 )
-                if itens
-                else []
-            )
+                vetores.append(vetor)
 
-            self.base = base
-            self.itens = itens
-            self.vetores = vetores
-
-        if not self.itens:
+        if not itens:
             return []
 
         consulta = self.codificar(
@@ -330,7 +360,7 @@ class IndiceSemantico:
                     strict=True,
                 )
             )
-            for vetor in self.vetores
+            for vetor in vetores
         ]
 
         ordem = sorted(
@@ -354,7 +384,7 @@ class IndiceSemantico:
                 trecho,
                 inicio,
                 fim,
-            ) = self.itens[indice]
+            ) = itens[indice]
 
             if arquivo not in escolhidos:
                 if len(escolhidos) == 3:
