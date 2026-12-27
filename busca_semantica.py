@@ -15,6 +15,8 @@ MAX_TRECHOS_CACHE = 5000
 # Com valor "1", baixa o modelo na primeira busca se ele não estiver no cache.
 VARIAVEL_DOWNLOAD = "BAIXAR_MODELO_SEMANTICO"
 
+_TRAVA_INDICE = RLock()
+
 
 def carregar_modelo(permitir_download: bool = False):
     """
@@ -447,10 +449,7 @@ class IndiceSemantico:
 
 
 @lru_cache(maxsize=1)
-def obter_indice():
-    """
-    Mantém uma única instância local do índice semântico.
-    """
+def _criar_indice():
     try:
         modelo = carregar_modelo()
     except OSError:
@@ -459,6 +458,15 @@ def obter_indice():
         modelo = carregar_modelo(permitir_download=True)
 
     return IndiceSemantico(modelo)
+
+
+def obter_indice():
+    """
+    Mantém uma única instância local do índice semântico.
+    """
+    # Sem a trava, pedidos simultâneos carregariam o modelo mais de uma vez.
+    with _TRAVA_INDICE:
+        return _criar_indice()
 
 
 def buscar_semantico(

@@ -2,6 +2,7 @@ import logging
 import os
 
 from pathlib import Path
+from threading import Thread
 
 import httpx
 import streamlit as st
@@ -19,6 +20,7 @@ from assistente_corporativo import (
     ErroAssistenteCorporativo,
     executar_consulta_corporativa,
 )
+from busca_semantica import obter_indice
 from configuracoes_corporativas import ConfiguracaoCorporativa
 from identidade_corporativa import textos_identidade
 from painel_personalizacao import renderizar_personalizacao
@@ -90,6 +92,30 @@ def obter_fabrica():
     return banco.criar_fabrica_sessoes(
         obter_engine()
     )
+
+
+@st.cache_resource
+def preparar_busca_semantica():
+    """
+    Carrega o modelo em segundo plano, enquanto a pessoa
+    escreve a pergunta. Uma falha aqui só é registrada: a
+    busca tenta de novo e mostra o erro.
+    """
+    def carregar():
+        try:
+            obter_indice()
+        except Exception as erro:
+            LOGGER.warning(
+                "Modelo semântico não preparado: %s.",
+                type(erro).__name__,
+            )
+
+    tarefa = Thread(
+        target=carregar,
+        daemon=True,
+    )
+    tarefa.start()
+    return tarefa
 
 
 def carregar_configuracao_ia():
@@ -814,6 +840,10 @@ def main():
         modo_interface
     ]
 
+    if modo != "palavras":
+
+        preparar_busca_semantica()
+
     st.sidebar.divider()
 
     st.sidebar.write(
@@ -991,22 +1021,25 @@ def main():
         "corp_pendente"
     ]
 
-    if pendente is None:
+    if pendente is None and len(historico) >= 10:
 
-        if len(historico) >= 10:
-
-            st.warning(
-                "Esta conversa atingiu o limite "
-                "de 10 perguntas. "
-                "Inicie uma nova conversa."
-            )
-
-            return
-
-        pergunta = st.chat_input(
-            "Pergunte sobre os procedimentos "
-            "da sua empresa"
+        st.warning(
+            "Esta conversa atingiu o limite "
+            "de 10 perguntas. "
+            "Inicie uma nova conversa."
         )
+
+        return
+
+    # Sempre presente: sem este campo, o Streamlit volta a página ao topo.
+    pergunta = st.chat_input(
+        "Pergunte sobre os procedimentos "
+        "da sua empresa",
+        key="corp_entrada",
+        disabled=pendente is not None,
+    )
+
+    if pendente is None:
 
         if pergunta:
 
