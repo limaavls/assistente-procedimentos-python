@@ -25,6 +25,9 @@ from painel_documentos import mostrar_importacao
 BASE = Path(__file__).resolve().parent
 MAX_TURNOS = 10
 
+# O Streamlit Community Cloud não tem etapa de build para preparar o modelo.
+os.environ.setdefault("BAIXAR_MODELO_SEMANTICO", "1")
+
 MODO_PALAVRAS = "Por palavras"
 MODO_SEMANTICO = "Por significado (local)"
 MODO_HIBRIDO = "Híbrida (palavras + significado)"
@@ -120,8 +123,8 @@ def executar_busca(
             ) from erro
 
         with st.spinner(
-            "Buscando por significado "
-            "no computador..."
+            "Buscando por significado... "
+            "A primeira busca pode levar um minuto."
         ):
             return buscar_semantico(
                 documentos,
@@ -143,8 +146,8 @@ def executar_busca(
             ) from erro
 
         with st.spinner(
-            "Combinando busca por palavras "
-            "e significado no computador..."
+            "Combinando busca por palavras e significado... "
+            "A primeira busca pode levar um minuto."
         ):
             return buscar_hibrido(
                 documentos,

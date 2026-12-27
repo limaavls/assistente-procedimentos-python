@@ -2191,6 +2191,8 @@ Python:
 
 A demonstração utiliza Streamlit Community Cloud.
 
+O modelo semântico (cerca de 470 MB) é baixado na primeira busca por significado ou híbrida. `chat.py` autoriza esse download com `BAIXAR_MODELO_SEMANTICO=1`; use `0` para impedir. As telas corporativas não baixam o modelo sozinhas.
+
 Endereço:
 
 https://assistente-procedimentos-victor.streamlit.app/

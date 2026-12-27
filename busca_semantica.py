@@ -12,6 +12,8 @@ CACHE = Path(__file__).resolve().parent / ".cache_modelos"
 # Vetores mantidos em memória (cerca de 12 KB por trecho). Não limita a base:
 # os textos da consulta atual ficam sempre, mesmo acima deste valor.
 MAX_TRECHOS_CACHE = 5000
+# Com valor "1", baixa o modelo na primeira busca se ele não estiver no cache.
+VARIAVEL_DOWNLOAD = "BAIXAR_MODELO_SEMANTICO"
 
 
 def carregar_modelo(permitir_download: bool = False):
@@ -449,9 +451,14 @@ def obter_indice():
     """
     Mantém uma única instância local do índice semântico.
     """
-    return IndiceSemantico(
-        carregar_modelo()
-    )
+    try:
+        modelo = carregar_modelo()
+    except OSError:
+        if os.getenv(VARIAVEL_DOWNLOAD) != "1":
+            raise
+        modelo = carregar_modelo(permitir_download=True)
+
+    return IndiceSemantico(modelo)
 
 
 def buscar_semantico(
@@ -461,7 +468,8 @@ def buscar_semantico(
     """
     Busca semanticamente nos documentos.
 
-    O modelo precisa estar previamente disponível no cache.
+    O modelo precisa estar no cache, salvo se VARIAVEL_DOWNLOAD
+    autorizar o download.
     """
     if (
         not documentos
