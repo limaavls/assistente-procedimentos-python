@@ -929,13 +929,25 @@ Documentos podem possuir:
 
 A consulta corporativa considera os vínculos e as permissões aplicáveis.
 
+## Acesso ao painel administrativo
+
+O painel administrativo é o console do operador da plataforma: lista todas as empresas, cadastra empresas e exibe a auditoria de todas elas.
+
+Por isso, o acesso não depende do perfil de um usuário dentro de uma empresa. Ele exige:
+
+- Login Google pelo mesmo mecanismo do chat corporativo.
+- E-mail confirmado pelo provedor (`email_verified`).
+- E-mail presente em `OPERADORES_PLATAFORMA`, no `.env` ou no ambiente, separado por vírgula ou ponto e vírgula.
+
+Sem `OPERADORES_PLATAFORMA` configurado, ninguém entra. Nenhum dado do painel é carregado antes dessa verificação (`acesso_painel_admin.py`).
+
 ## Limitações atuais
 
-A autenticação do chat corporativo não equivale à proteção integral do painel administrativo.
+- O operador tem acesso a todas as empresas. Administradores de cada empresa ainda não possuem um painel restrito à própria empresa; a personalização da identidade é feita por eles no chat corporativo.
+- Entradas e saídas do painel administrativo ainda não são registradas na auditoria, porque o operador não pertence a uma empresa.
+- O banco continua acessado com credenciais privilegiadas; RLS e privilégios mínimos seguem pendentes.
 
-O painel administrativo ainda exige autenticação e autorização próprias, incluindo a validação da empresa autorizada para o administrador.
-
-Por esse motivo, deve permanecer restrito ao ambiente local de desenvolvimento.
+O painel não deve ser exposto publicamente enquanto essas pendências existirem.
 
 ---
 
@@ -1972,6 +1984,7 @@ Exemplo ilustrativo:
 GEMINI_API_KEY=SUA_CHAVE
 GEMINI_MODEL=gemini-3.5-flash-lite
 DATABASE_URL=SUA_URL_DE_CONEXAO
+OPERADORES_PLATAFORMA=operador@exemplo.com
 ```
 
 Substitua os exemplos pelas configurações adequadas do seu ambiente.
