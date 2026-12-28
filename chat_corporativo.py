@@ -783,7 +783,10 @@ def main():
     else:
 
         empresas_por_nome = {
-            vinculo.empresa_nome: vinculo
+            (
+                f"{vinculo.empresa_nome} "
+                f"({vinculo.empresa_slug})"
+            ): vinculo
             for vinculo in vinculos
         }
 

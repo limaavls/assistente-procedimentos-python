@@ -125,6 +125,26 @@ class TestChatIdentidade(unittest.TestCase):
         with self.assertLogs(cc.LOGGER, "WARNING"):
             self.assertIsNone(cc.carregar_identidade(self.fabrica, "nao-existe"))
 
+    def test_empresas_com_mesmo_nome_podem_ser_escolhidas(self):
+        with banco.abrir_sessao(self.fabrica) as sessao:
+            outra = Empresa(nome="Panda Solutions", slug="panda-filial")
+            sessao.add(outra)
+            sessao.flush()
+            outra_id = outra.id
+            ca.criar_usuario(sessao, empresa_id=outra.id, nome="Bia", email="bia@panda.com")
+        tela = self.abrir()
+        seletor = tela.selectbox(key="corp_empresa_autenticada")
+        self.assertEqual(
+            sorted(seletor.options),
+            ["Panda Solutions (panda)", "Panda Solutions (panda-filial)"],
+        )
+        escolhidas = set()
+        for opcao in seletor.options:
+            tela.selectbox(key="corp_empresa_autenticada").select(opcao).run()
+            self.assertEqual([str(e.value) for e in tela.exception], [])
+            escolhidas.add(tela.session_state["corp_contexto_conversa"][0])
+        self.assertEqual(escolhidas, {self.empresa_id, outra_id})
+
     def test_chat_aplica_identidade_da_empresa(self):
         self.personalizar(descricao="Base oficial de POPs")
         tela = self.abrir()

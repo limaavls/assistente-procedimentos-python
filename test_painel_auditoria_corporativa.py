@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import auditoria
 import banco
@@ -119,6 +120,43 @@ class TestPainelAuditoriaCorporativa(
                 0
             ].id,
             empresa_id,
+        )
+
+    def test_empresas_com_mesmo_nome_aparecem_no_seletor(self):
+        self.criar_dados()
+
+        with banco.abrir_sessao(
+            self.fabrica
+        ) as sessao:
+            sessao.add(
+                Empresa(
+                    nome="Empresa Teste",
+                    slug="empresa-teste-2",
+                )
+            )
+
+        # A primeira caixa de seleção é a de empresa; o resto da tela não importa.
+        with patch.object(
+            pac.st,
+            "selectbox",
+            side_effect=InterruptedError,
+        ) as seletor, self.assertRaises(
+            InterruptedError
+        ):
+            pac.renderizar_painel_auditoria(
+                self.fabrica
+            )
+
+        self.assertEqual(
+            sorted(
+                seletor.call_args.kwargs[
+                    "options"
+                ]
+            ),
+            [
+                "Empresa Teste (empresa-teste)",
+                "Empresa Teste (empresa-teste-2)",
+            ],
         )
 
     def test_listar_usuarios_empresa(self):

@@ -450,6 +450,53 @@ class TestControleAcesso(
                 "POL-001",
             )
 
+    def test_empresa_inativa_nao_libera_documentos(self):
+        empresa = (
+            self.criar_empresa()
+        )
+
+        with banco.abrir_sessao(
+            self.fabrica
+        ) as sessao:
+            gd.criar_documento(
+                sessao,
+                empresa_id=empresa.id,
+                codigo="POL-001",
+                titulo="Documento geral",
+            )
+
+            usuario_id = ca.criar_usuario(
+                sessao,
+                empresa_id=empresa.id,
+                nome="Admin",
+                email="admin@empresa.com",
+                perfil="administrador",
+            ).id
+
+        for ativa, quantidade in (
+            (True, 1),
+            (False, 0),
+        ):
+            with self.subTest(
+                ativa=ativa
+            ), banco.abrir_sessao(
+                self.fabrica
+            ) as sessao:
+                sessao.get(
+                    Empresa,
+                    empresa.id,
+                ).ativa = ativa
+
+                self.assertEqual(
+                    len(
+                        ca.listar_documentos_permitidos(
+                            sessao,
+                            usuario_id=usuario_id,
+                        )
+                    ),
+                    quantidade,
+                )
+
     def test_usuario_nao_acessa_outra_empresa(self):
         empresa_1 = (
             self.criar_empresa(
