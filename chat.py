@@ -270,8 +270,13 @@ st.sidebar.divider()
 # Importação de documentos
 # -------------------------------------------------------------------
 
-if mostrar_importacao(
-    BASE / "documentos"
+# A pasta é a mesma para todos os visitantes: o envio só existe quando
+# o servidor atende apenas este computador.
+if (
+    st.get_option("server.address") == "127.0.0.1"
+    and mostrar_importacao(
+        BASE / "documentos"
+    )
 ):
     estado["chat_historico"] = []
     estado["chat_pendente"] = None

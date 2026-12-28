@@ -118,7 +118,7 @@ class TestChat(unittest.TestCase):
             )
         )
 
-        self.aplicar_patch(
+        self.importacao = self.aplicar_patch(
             patch(
                 "painel_documentos.mostrar_importacao",
                 return_value=False,
@@ -770,6 +770,27 @@ class TestChat(unittest.TestCase):
                 in self.tela.error
             )
         )
+
+    def test_envio_de_documentos_so_aparece_no_proprio_computador(self):
+        for endereco, chamadas in (
+            (None, 0),
+            ("0.0.0.0", 0),
+            ("127.0.0.1", 1),
+        ):
+            with (
+                self.subTest(endereco=endereco),
+                patch(
+                    "streamlit.get_option",
+                    return_value=endereco,
+                ),
+            ):
+                self.importacao.reset_mock()
+                self.executar()
+
+                self.assertEqual(
+                    self.importacao.call_count,
+                    chamadas,
+                )
 
     def test_limite_diario_bloqueia_ia_e_preserva_pendente(self):
         self.aplicar_patch(
