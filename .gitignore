@@ -211,3 +211,19 @@ documentos/drive_*.txt
 
 # Banco local da versão corporativa
 .dados_corporativos/
+
+# Credenciais e bancos fora das pastas acima
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.db
+*.sqlite
+*.sqlite3
+*credenciais*.json
+*credentials*.json
+*service-account*.json
+*service_account*.json
+client_secret*.json

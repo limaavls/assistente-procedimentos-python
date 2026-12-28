@@ -19,6 +19,7 @@ from consulta_ia import (
     preparar_pacote,
 )
 from conversa import montar_consulta
+from limite_uso import reservar_consulta
 from painel_documentos import mostrar_importacao
 
 
@@ -596,6 +597,18 @@ if pendente is not None:
     # ---------------------------------------------------------------
 
     if (
+        enviar
+        and autorizado
+        and tem_chave
+        and not reservar_consulta()
+    ):
+        st.error(
+            "O limite diário de perguntas desta "
+            "demonstração foi atingido. "
+            "Tente novamente amanhã."
+        )
+
+    elif (
         enviar
         and autorizado
         and tem_chave

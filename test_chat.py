@@ -168,6 +168,13 @@ class TestChat(unittest.TestCase):
             )
         )
 
+        self.aplicar_patch(
+            patch.dict(
+                "limite_uso._uso",
+                {"dia": None, "total": 0},
+            )
+        )
+
         cliente = self.aplicar_patch(
             patch(
                 "consulta_ia.genai.Client",
@@ -762,6 +769,30 @@ class TestChat(unittest.TestCase):
                 for item
                 in self.tela.error
             )
+        )
+
+    def test_limite_diario_bloqueia_ia_e_preserva_pendente(self):
+        self.aplicar_patch(
+            patch(
+                "limite_uso.LIMITE_DIARIO",
+                1,
+            )
+        )
+
+        self.concluir_primeiro_turno()
+        self.concluir_primeiro_turno()
+
+        self.gerar_ia.assert_called_once()
+
+        self.assertTrue(
+            any(
+                "limite diário" in item.value
+                for item in self.tela.error
+            )
+        )
+
+        self.assertIsNotNone(
+            self.tela.session_state["chat_pendente"]
         )
 
     def test_cancelar_remove_pendente_sem_chamar_ia(self):
