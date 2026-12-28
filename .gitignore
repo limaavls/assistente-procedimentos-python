@@ -227,3 +227,6 @@ documentos/drive_*.txt
 *service-account*.json
 *service_account*.json
 client_secret*.json
+
+# Grafo do graphify
+graphify-out/

@@ -321,7 +321,10 @@ def renderizar_painel_auditoria(
         return
 
     empresas_por_nome = {
-        empresa.nome: empresa.id
+        (
+            f"{empresa.nome} "
+            f"({empresa.slug})"
+        ): empresa.id
         for empresa
         in empresas
     }

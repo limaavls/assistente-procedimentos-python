@@ -267,6 +267,7 @@ def usuario_pode_acessar_documento(
     Regras atuais:
 
     - usuário precisa estar ativo;
+    - empresa do usuário precisa estar ativa;
     - documento precisa estar ativo;
     - ambos precisam pertencer à mesma empresa;
     - administrador acessa tudo da própria empresa;
@@ -274,6 +275,9 @@ def usuario_pode_acessar_documento(
     - demais perfis precisam pertencer à área.
     """
     if not usuario.ativo:
+        return False
+
+    if not usuario.empresa.ativa:
         return False
 
     if not documento.ativo:
