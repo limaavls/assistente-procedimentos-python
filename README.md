@@ -33,7 +33,7 @@ A demonstração pode levar um ou dois minutos para abrir se estiver parada. Fa�
 | --- | --- | --- |
 | Onde roda | Demonstração pública | Somente em ambiente local |
 | Para quê | Consultar documentos com respostas verificáveis | Usar o mesmo assistente em várias empresas |
-| Destaques | Importação de PDF, DOCX e imagens com OCR | Login Google, acesso por área, versões e vigência dos documentos, auditoria e custos da IA |
+| Destaques | Importação de PDF, DOCX e imagens com OCR (só no seu computador) | Login Google, acesso por área, versões e vigência dos documentos, auditoria e custos da IA |
 
 - **Mais de 2.000 testes automatizados**, executados a cada envio pelo GitHub Actions, sem chamadas reais à IA.
 - **Tecnologias:** Python, Streamlit, SQLAlchemy, PostgreSQL/Supabase, Gemini, Sentence Transformers e Docker.
@@ -48,7 +48,7 @@ Requer Python 3.12 ou superior:
 git clone https://github.com/limaavls/assistente-procedimentos-python.git
 cd assistente-procedimentos-python
 python -m pip install -r requirements.txt
-python -m streamlit run chat.py
+python -m streamlit run chat.py --server.address=127.0.0.1
 ```
 
 Para gerar respostas, crie um arquivo `.env` com a sua `GEMINI_API_KEY`. Mais detalhes em [Instalação](#instalação) e [Configuração do ambiente](#configuração-do-ambiente).
@@ -2220,6 +2220,8 @@ GEMINI_MODEL = "gemini-3.5-flash-lite"
 Os valores reais são configurados no ambiente de deploy.
 
 `chat.py` aceita até 50 consultas à IA por dia, somando todos os visitantes (`LIMITE_DIARIO` em `limite_uso.py`). A contagem fica em memória e zera quando o app reinicia; por isso, mantenha também um limite de gasto na chave, no Google.
+
+O envio de documentos só aparece quando o servidor roda com `--server.address=127.0.0.1`. Na demonstração e no Docker ele fica escondido, porque a pasta `documentos/` é a mesma para todos os visitantes.
 
 A versão pública não deve receber documentos corporativos reais ou credenciais administrativas.
 
